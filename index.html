@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121110">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>The Golden Dino Museum</title>
+  <link rel="icon" href="images/coin.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://en.wikipedia.org">
+  <link rel="preconnect" href="https://upload.wikimedia.org">
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" defer></script>
+</head>
+<body data-route="home">
+  <div class="grain" aria-hidden="true"></div>
+
+  <!-- preloader: ASCII skull + percentage -->
+  <div id="loader" role="status" aria-label="Loading the museum">
+    <p class="loader-top">The Golden Dino Museum®</p>
+    <pre id="ascii" aria-hidden="true"></pre>
+    <p class="loader-sub">Unearthing 20 dinosaurs</p>
+    <p class="loader-pct"><span id="pct">0</span>%</p>
+  </div>
+
+  <!-- gate: enter with or without sound -->
+  <div id="gate" hidden>
+    <div class="gate-inner">
+      <svg id="eye" viewBox="0 0 200 110" aria-hidden="true">
+        <defs><clipPath id="eyeClip"><path d="M10 55 C50 5 150 5 190 55 C150 105 50 105 10 55 Z"/></clipPath></defs>
+        <path d="M10 55 C50 5 150 5 190 55 C150 105 50 105 10 55 Z" fill="#e8b23a" stroke="#1b1a14" stroke-width="5"/>
+        <g clip-path="url(#eyeClip)">
+          <circle cx="100" cy="55" r="44" fill="#d9952b"/>
+          <circle cx="100" cy="55" r="30" fill="#f0c44c" opacity=".6"/>
+          <g id="eyePupil"><ellipse cx="100" cy="55" rx="8" ry="40" fill="#121110"/><circle cx="92" cy="38" r="5" fill="#fff" opacity=".9"/></g>
+          <rect id="eyeLid" x="0" y="-110" width="200" height="110" fill="#5a4632"/>
+        </g>
+      </svg>
+      <p class="gate-brand">The Golden Dino Museum®</p>
+      <p class="gate-text">An anniversary exhibition for one.<br>Twenty real dinosaurs, a treasure hunt and a final duel.</p>
+      <form class="code-form" id="codeForm" hidden autocomplete="off">
+        <label for="codeInput" class="code-label">Enter your access code</label>
+        <div class="code-row">
+          <input id="codeInput" class="code-input" type="password" inputmode="numeric" maxlength="14" placeholder="••/••/••••" autocomplete="off" required>
+          <button class="gate-btn" type="submit">Unlock</button>
+        </div>
+        <p class="code-err" id="codeErr" aria-live="polite"></p>
+      </form>
+      <button class="gate-btn" id="enterBtn">Enter <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 9v8H9"/></svg></button>
+    </div>
+    <button class="gate-silent" id="enterSilent">Enter without sound</button>
+  </div>
+
+  <header class="topbar">
+    <a href="#/" class="brand" aria-label="The Golden Dino Museum, home"><span class="serif">golden</span><span class="anton">DINO</span><sup>®</sup></a>
+    <nav class="nav" aria-label="Main">
+      <a href="#/" data-route="home"><span class="roll" aria-hidden="true"><span>Museum</span><span>Museum</span></span><span class="sr">Museum</span></a>
+      <a href="#/map" data-route="map"><span class="roll" aria-hidden="true"><span>Map</span><span>Map</span></span><span class="sr">Map</span></a>
+      <a href="#/hunt" data-route="hunt"><span class="roll" aria-hidden="true"><span>Game Wing</span><span>Game Wing</span></span><span class="sr">Game Wing</span></a>
+    </nav>
+    <div class="top-right">
+      <button class="sound-btn" id="soundBtn" aria-label="Sound" aria-pressed="true"><i></i><i></i><i></i><i></i></button>
+      <button class="wallet" id="wallet" aria-label="Coins in your wallet"><img src="images/coin.svg" alt=""><span id="walletCount">0</span></button>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><i></i><i></i></button>
+    </div>
+  </header>
+
+  <div id="menu" class="menu" aria-label="Menu">
+    <nav class="menu-links">
+      <a href="#/" data-route="home"><span class="mn">01</span>Museum</a>
+      <a href="#/map" data-route="map"><span class="mn">02</span>Map</a>
+      <a href="#/hunt" data-route="hunt"><span class="mn">03</span>Coin Hunt</a>
+      <a href="#/shop" data-route="shop"><span class="mn">04</span>Gift Shop</a>
+      <a href="#/duel" data-route="duel"><span class="mn">05</span>Final Duel</a>
+    </nav>
+    <button class="menu-reset" id="photosOpen" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg> Shop photos</button>
+    <button class="menu-reset" id="resetOpen" type="button"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v5h5"/></svg> Reset the game</button>
+    <p class="menu-foot">Curated with love · 10.12.2026</p>
+  </div>
+
+
+  <div id="app">
+    <main id="view" class="view"></main>
+  </div>
+
+  <!-- real 3D model viewer -->
+  <div id="scanOverlay" class="scan-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="scanTitle">
+    <div class="scan-head">
+      <p class="kicker" id="scanKicker">3D</p>
+      <h2 id="scanTitle" class="scan-h"></h2>
+      <button class="scan-close" id="scanClose" aria-label="Close the 3D view"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="scan-frame" id="scanFrame"></div>
+    <p class="scan-credit" id="scanCredit"></p>
+  </div>
+
+  <!-- reset panel (curator only) -->
+  <div id="resetPanel" class="reset-panel" hidden role="dialog" aria-modal="true" aria-labelledby="resetTitle">
+    <form class="reset-box" id="resetForm" autocomplete="off">
+      <p class="kicker">Curator only</p>
+      <h2 id="resetTitle" class="reset-title">Reset the game</h2>
+      <fieldset class="reset-options">
+        <legend class="sr">What to reset</legend>
+        <label class="reset-opt"><input type="radio" name="what" value="wing" checked>
+          <span><b>Restart the Game Wing</b><small>Clears the coin hunt, the gift shop and the duel. The tour stays done.</small></span></label>
+        <label class="reset-opt"><input type="radio" name="what" value="all">
+          <span><b>Reset everything</b><small>A fresh start: tour, coins, shop and duel. The access code stays remembered.</small></span></label>
+      </fieldset>
+      <label for="resetPin" class="reset-pin-label">Curator PIN</label>
+      <input id="resetPin" class="reset-pin" type="password" inputmode="numeric" maxlength="8" required>
+      <p class="reset-err" id="resetErr" aria-live="polite"></p>
+      <div class="reset-actions">
+        <button type="button" class="btn ghost small" id="resetCancel">Cancel</button>
+        <button type="submit" class="btn small">Reset</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- shop photos panel (curator only) -->
+  <div id="photosPanel" class="reset-panel" hidden role="dialog" aria-modal="true" aria-labelledby="photosTitle">
+    <div class="reset-box photos-box">
+      <p class="kicker">Curator only</p>
+      <h2 id="photosTitle" class="reset-title">Shop photos</h2>
+      <form id="photosPinForm" class="photos-pin" autocomplete="off">
+        <label for="photosPin" class="reset-pin-label">Curator PIN</label>
+        <div class="code-row"><input id="photosPin" class="reset-pin" type="password" inputmode="numeric" maxlength="8" required><button class="btn small" type="submit">Open</button></div>
+        <p class="reset-err" id="photosErr" aria-live="polite"></p>
+      </form>
+      <div id="photosList" class="photos-list" hidden></div>
+      <p class="photos-note" id="photosNote" hidden>Photos are saved on this phone only. Tip: a photo with a transparent background (a PNG cut-out) becomes a black silhouette in the shop; a normal photo is shown as a shadowy mystery until it's bought.</p>
+      <div class="reset-actions"><button type="button" class="btn small" id="photosDone">Done</button></div>
+    </div>
+  </div>
+
+  <div id="curtain" hidden aria-hidden="true"><span class="curtain-label"></span></div>
+  <div id="cursor" aria-hidden="true"><span class="cursor-label"></span></div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/fx.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
