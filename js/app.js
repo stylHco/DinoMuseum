@@ -40,7 +40,7 @@ const icon = (name, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" ari
 function toast(text, withCoin = false) {
   const t = document.createElement("div");
   t.className = "toast"; t.setAttribute("role", "status");
-  if (withCoin) { const i = document.createElement("img"); i.src = "images/coin.svg"; i.alt = ""; t.appendChild(i); }
+  if (withCoin) { const i = document.createElement("img"); i.src = "images/coin.png"; i.alt = ""; t.appendChild(i); }
   const s = document.createElement("span"); s.textContent = text; t.appendChild(s);
   $("#toasts").appendChild(t);
   requestAnimationFrame(() => t.classList.add("show"));
@@ -306,40 +306,44 @@ async function navigate() {
 }
 
 // ---------- reset panel ----------
-function openReset() {
+// Two resets for anyone, each confirmed with Yes / No:
+//  "game"   → the Game Wing (coin hunt, coins, gift shop, duel). The tour stays done.
+//  "museum" → everything: the tour and the Game Wing. The login stays remembered.
+const RESETS = {
+  game: { title: "Reset the game", text: "This clears the coin hunt, all coins, the gift shop and the duel. The dinosaur tour stays done.", done: "The Game Wing has been reset.", go: "#/hunt" },
+  museum: { title: "Reset the museum", text: "This starts the whole museum again: the dinosaur tour, the coin hunt, coins, gift shop and duel.", done: "Fresh start. The museum is brand new.", go: "#/" }
+};
+let resetWhat = null;
+function openReset(what) {
   closeMenu();
+  resetWhat = what;
+  $("#resetTitle").textContent = RESETS[what].title;
+  $("#resetText").textContent = RESETS[what].text;
   const p = $("#resetPanel");
-  $("#resetErr").textContent = ""; $("#resetPin").value = "";
   p.hidden = false;
   requestAnimationFrame(() => p.classList.add("show"));
-  setTimeout(() => $("#resetPin").focus(), 300);
+  setTimeout(() => $("#resetNo").focus(), 300);
 }
 function closeReset() {
   const p = $("#resetPanel");
   p.classList.remove("show");
   setTimeout(() => (p.hidden = true), 300);
 }
-function doReset(e) {
-  e.preventDefault();
-  if ($("#resetPin").value.trim() !== CONFIG.curatorPin) {
-    $("#resetErr").textContent = "Wrong PIN.";
-    Sound.buzzer();
-    $("#resetPin").value = "";
-    return;
-  }
-  const what = new FormData($("#resetForm")).get("what");
-  if (what === "all") Store.reset(); else Store.resetWing();
+function doReset() {
+  const r = RESETS[resetWhat];
+  if (!r) return closeReset();
+  if (resetWhat === "museum") Store.reset(); else Store.resetWing();
   galleryFilter = "all";
   closeReset();
   Sound.chime();
-  toast(what === "all" ? "Fresh start. The museum is brand new." : "The Game Wing has been reset.");
+  toast(r.done);
   bumpWallet();
-  if (location.hash === (what === "all" ? "#/" : "#/hunt")) render();
-  else location.hash = what === "all" ? "#/" : "#/hunt";
+  if (location.hash === r.go) render(); else location.hash = r.go;
 }
 
 // ---------- shop photos panel ----------
 function openPhotos() {
+  if (!Store.isAdmin()) return;
   closeMenu();
   const p = $("#photosPanel");
   $("#photosErr").textContent = ""; $("#photosPin").value = "";
@@ -356,17 +360,17 @@ function closePhotos() {
 }
 function paintPhotos() {
   const list = $("#photosList");
-  list.innerHTML = CONFIG.catalog.map(item => {
+  list.innerHTML = [...CONFIG.catalog, CONFIG.grandPrize].map(item => {
     const ph = Photos.get(item.id);
     return `
     <div class="photo-row">
-      <div class="photo-thumb ${ph ? "" : "empty"}">${ph ? `<img src="${ph.src}" alt="">` : `<img src="${item.image}" alt="" onerror="this.onerror=null;this.src='${item.fallback}'">`}</div>
+      <div class="photo-thumb ${ph ? "" : "empty"}">${ph ? `<img src="${ph.src}" alt="">` : realArt(artSrcs(item), "")}</div>
       <div class="photo-info">
         <b>${item.name}</b>
         <small>${ph ? (ph.cut ? "Your cut-out photo" : "Your photo") : "Default picture"}</small>
         <div class="photo-btns">
           <label class="btn small"><input type="file" accept="image/*" data-id="${item.id}" hidden>${ph ? "Change" : "Choose photo"}</label>
-          ${ph ? `<button type="button" class="btn ghost small" data-remove="${item.id}">Remove</button>` : ""}
+          ${ph ? `<button type="button" class="btn ghost small" data-save="${item.id}">Save file</button><button type="button" class="btn ghost small" data-remove="${item.id}">Remove</button>` : ""}
         </div>
       </div>
     </div>`;
@@ -384,11 +388,42 @@ function paintPhotos() {
     paintPhotos();
   }));
   $$("[data-remove]", list).forEach(b => b.addEventListener("click", async () => { await Photos.remove(b.dataset.remove); paintPhotos(); }));
+  $$("[data-save]", list).forEach(b => b.addEventListener("click", () => savePhotoFile(b.dataset.save)));
+}
+
+// Photos uploaded here live on this device only. "Save file" downloads the photo as
+// images/custom/<id>.png so it can be put in the repository: then every browser sees it.
+async function savePhotoFile(id) {
+  const ph = Photos.get(id);
+  if (!ph) return;
+  let url = ph.src;
+  if (!url.startsWith("data:image/png")) {
+    // the site looks for .png files, so convert JPEG photos to PNG first
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = ph.src; });
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.getContext("2d").drawImage(img, 0, 0);
+    url = c.toDataURL("image/png");
+  }
+  const a = document.createElement("a");
+  a.href = url; a.download = `${id}.png`;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast(`Saved ${id}.png. Put it in images/custom/ in the repository and publish, so every browser shows it.`);
 }
 
 // ---------- menu ----------
-function openMenu() { document.body.classList.add("menu-open"); $("#menuBtn").setAttribute("aria-expanded", "true"); Sound.whoosh(); }
-function closeMenu() { document.body.classList.remove("menu-open"); const b = $("#menuBtn"); if (b) b.setAttribute("aria-expanded", "false"); }
+// While the menu is open the page behind it is frozen (smooth scroll stopped, body locked).
+function openMenu() {
+  document.body.classList.add("menu-open", "no-scroll");
+  if (lenis) lenis.stop();
+  $("#menu").scrollTop = 0;
+  $("#menuBtn").setAttribute("aria-expanded", "true"); Sound.whoosh();
+}
+function closeMenu() {
+  if (!document.body.classList.contains("menu-open")) return;
+  document.body.classList.remove("menu-open", "no-scroll");
+  if (lenis) lenis.start();
+  const b = $("#menuBtn"); if (b) b.setAttribute("aria-expanded", "false");
+}
 
 // ---------- cursor ----------
 function initCursor() {
@@ -472,9 +507,45 @@ async function sha256(text) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
+function storedAccess() { try { return localStorage.getItem("dinoAccess"); } catch (e) { return null; } }
 function hasAccess() {
   if (!CONFIG.accessCodeHash) return true;
-  try { return localStorage.getItem("dinoAccess") === CONFIG.accessCodeHash; } catch (e) { return false; }
+  const a = storedAccess();
+  return a === CONFIG.accessCodeHash || (!!CONFIG.adminCodeHash && a === CONFIG.adminCodeHash);
+}
+const openTime = () => (CONFIG.openDate ? new Date(CONFIG.openDate).getTime() : 0);
+const museumOpen = () => !openTime() || Date.now() >= openTime();
+// Things only the admin sees
+function applyRole() { $("#photosOpen").hidden = !Store.isAdmin(); }
+function logout() {
+  try { localStorage.removeItem("dinoAccess"); } catch (e) {}
+  location.reload();
+}
+
+// Guests who arrive before opening day wait here until the doors open.
+// (The admin never gets here: logging in with the admin password skips this screen.)
+function waitForOpening() {
+  return new Promise(res => {
+    const box = $("#opening");
+    $("#enterBtn").hidden = true; $("#enterSilent").hidden = true;
+    box.hidden = false;
+    const pad = n => String(n).padStart(2, "0");
+    const tick = () => {
+      const left = Math.max(0, openTime() - Date.now()), sec = Math.floor(left / 1000);
+      $("#cdD").textContent = pad(Math.floor(sec / 86400));
+      $("#cdH").textContent = pad(Math.floor(sec / 3600) % 24);
+      $("#cdM").textContent = pad(Math.floor(sec / 60) % 60);
+      $("#cdS").textContent = pad(sec % 60);
+      if (!left) {
+        clearInterval(timer);
+        box.hidden = true;
+        $("#enterBtn").hidden = false; $("#enterSilent").hidden = false;
+        res();
+      }
+    };
+    const timer = setInterval(tick, 1000);
+    tick();
+  });
 }
 function askCode() {
   return new Promise(res => {
@@ -484,16 +555,22 @@ function askCode() {
     setTimeout(() => input.focus(), 600);
     form.onsubmit = async e => {
       e.preventDefault();
-      let ok = false;
-      try { ok = (await sha256(input.value.replace(/\D/g, ""))) === CONFIG.accessCodeHash; } catch (x) { ok = false; }
-      if (!ok) {
+      let hash = null;
+      try {
+        const admin = CONFIG.adminCodeHash && (await sha256(input.value.trim())) === CONFIG.adminCodeHash;
+        if (admin) hash = CONFIG.adminCodeHash;
+        // guest code: digits only (10/12/2020 or 10122020). Anything with letters must be the exact admin password,
+        // so a mistyped admin password is rejected instead of quietly logging in as a guest.
+        else if (!/[a-z]/i.test(input.value) && (await sha256(input.value.replace(/\D/g, ""))) === CONFIG.accessCodeHash) hash = CONFIG.accessCodeHash;
+      } catch (x) { hash = null; }
+      if (!hash) {
         err.textContent = "That's not the code. Try again.";
         input.value = "";
         form.classList.remove("nope"); void form.offsetWidth; form.classList.add("nope");
         if (navigator.vibrate) navigator.vibrate(120);
         return;
       }
-      try { localStorage.setItem("dinoAccess", CONFIG.accessCodeHash); } catch (x) {}
+      try { localStorage.setItem("dinoAccess", hash); } catch (x) {}
       err.textContent = "";
       form.hidden = true;
       $("#enterBtn").hidden = false; $("#enterSilent").hidden = false;
@@ -507,8 +584,10 @@ function showGate() {
   return new Promise(async res => {
     const gate = $("#gate");
     gate.hidden = false;
+    $("#gateLogout").onclick = logout;
     if (!hasAccess()) { requestAnimationFrame(() => gate.classList.add("show")); await askCode(); }
     requestAnimationFrame(() => gate.classList.add("show"));
+    if (!Store.isAdmin() && !museumOpen()) await waitForOpening();
     const eye = $("#eyePupil");
     const move = e => {
       const r = $("#eye").getBoundingClientRect();
@@ -563,7 +642,7 @@ Views.home = view => {
     <div class="hero-media" id="heroMedia"><img id="heroImg" alt="Tyrannosaurus rex skeleton"><span class="fallback" aria-hidden="true"></span></div>
     <div class="hero-shade"></div>
     <div class="hero-grid wrap">
-      <p class="kicker hero-kicker" data-decode>Anniversary exhibition — 10.12.2026</p>
+      <p class="kicker hero-kicker" data-decode>Anniversary exhibition — 12.12.2026</p>
       <h1 class="hero-title" id="heroTitle">
         <span class="line serif">the golden</span>
         <span class="line big">Dino</span>
@@ -586,7 +665,7 @@ Views.home = view => {
         <defs><path id="circ" d="M60 60 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0"/></defs>
         <text><textPath href="#circ">SCROLL TO EXPLORE • 20 DINOSAURS • </textPath></text>
       </svg>
-      <img src="images/coin.svg" alt="">
+      <img src="images/coin.png" alt="">
     </a>
   </section>
 
@@ -673,7 +752,7 @@ Views.home = view => {
       <a href="#/hunt" class="badge badge-ink" aria-hidden="true" tabindex="-1">
         <svg viewBox="0 0 120 120" class="badge-ring"><defs><path id="circ2" d="M60 60 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0"/></defs>
         <text><textPath href="#circ2">THE GAME WING • HUNT • SHOP • DUEL • </textPath></text></svg>
-        <img src="images/coin.svg" alt="">
+        <img src="images/coin.png" alt="">
       </a>
     </div>
   </section>
@@ -813,7 +892,8 @@ Views.map = view => {
   const height = pts[pts.length - 1].y + 120;
   const visitedCount = s.visited.length;
   const nextDino = DINOS.findIndex((d, i) => !s.visited.includes(i));
-  const tour = Store.tourDone(), huntDone = s.hunt.done, hasTicket = Store.owns("duel");
+  const admin = Store.isAdmin();
+  const tour = Store.tourDone(), huntDone = admin || s.hunt.done, hasTicket = admin || Store.owns("duel");
   const reached = k => {
     const p = pts[k];
     if (p.kind === "dino") return s.visited.includes(p.i);
@@ -964,12 +1044,14 @@ Views.dino = (view, arg) => {
       </div>
     </section>` : ""}
 
-    <section class="ex-strip">
-      <div class="wrap strip-head">
-        <p class="kicker" data-decode>From the collection</p>
-        <p class="small muted">Real photos from Wikipedia · swipe for more</p>
+    <section class="ex-strip" id="exStrip">
+      <div class="strip-pin">
+        <div class="wrap strip-head">
+          <p class="kicker" data-decode>From the collection</p>
+          <p class="small muted">Real photos from Wikipedia · keep scrolling to see them all</p>
+        </div>
+        <div class="strip" id="strip" aria-label="More photos of ${d.name}"></div>
       </div>
-      <div class="strip" id="strip" tabindex="0" aria-label="More photos of ${d.name}"></div>
     </section>
 
     <section class="ex-know wrap">
@@ -1062,11 +1144,33 @@ Views.dino = (view, arg) => {
         <img src="${it.src}" alt="${(it.caption || d.name).replace(/"/g, "&quot;").slice(0, 120)}" loading="lazy">
         ${it.caption ? `<figcaption>${it.caption.replace(/</g, "&lt;").slice(0, 140)}</figcaption>` : ""}
       </figure>`).join("");
-    $$(".strip-item img", strip).forEach(im => (im.onerror = () => im.closest(".strip-item").remove()));
+    $$(".strip-item img", strip).forEach(im => (im.onerror = () => { im.closest(".strip-item").remove(); layoutStrip(); }));
+    layoutStrip();
   });
 
+  // Pin the photo strip: while it is on screen, vertical scrolling slides the
+  // photos sideways; once the last photo is in view the page carries on down.
+  const stripSec = $("#exStrip"), pin = $(".strip-pin", stripSec);
+  let stripDist = 0, stripTick = 0;
+  function moveStrip() {
+    stripTick = 0;
+    const p = stripDist ? Math.min(1, Math.max(0, -stripSec.getBoundingClientRect().top / stripDist)) : 0;
+    strip.style.transform = `translate3d(${-p * stripDist}px,0,0)`;
+  }
+  function layoutStrip() {
+    if (!alive) return;
+    stripDist = Math.max(0, strip.scrollWidth - pin.clientWidth);
+    stripSec.style.height = `${pin.offsetHeight + stripDist}px`;
+    moveStrip();
+  }
+  const onStripScroll = () => { if (!stripTick) stripTick = requestAnimationFrame(moveStrip); };
+  addEventListener("scroll", onStripScroll, { passive: true });
+  addEventListener("resize", layoutStrip);
+  onLeave(() => { removeEventListener("scroll", onStripScroll); removeEventListener("resize", layoutStrip); cancelAnimationFrame(stripTick); });
+  layoutStrip();
+
   if (next) wiki(next.wiki).then(info => alive && setImg($("#nextImg"), [info.mid, info.small], ok => $(".ex-next") && $(".ex-next").classList.toggle("has-img", ok)));
-  else $("#nextImg").src = "images/coin.svg";
+  else $("#nextImg").src = "images/coin.png";
 
   // narration
   const hear = $("#hearBtn"), voice = $("#voice");
@@ -1102,8 +1206,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   $$(".menu-links a").forEach(a => a.addEventListener("click", closeMenu));
   addEventListener("keydown", e => { if (e.key === "Escape") { closeMenu(); closeScan(); closeReset(); if (!$("#photosPanel").hidden) closePhotos(); } });
   $("#scanClose").addEventListener("click", closeScan);
-  $("#resetOpen").addEventListener("click", openReset);
+  $("#resetGameBtn").addEventListener("click", () => openReset("game"));
+  $("#resetMuseumBtn").addEventListener("click", () => openReset("museum"));
   $("#photosOpen").addEventListener("click", openPhotos);
+  $("#logoutBtn").addEventListener("click", logout);
   $("#photosDone").addEventListener("click", closePhotos);
   $("#photosPanel").addEventListener("click", e => { if (e.target.id === "photosPanel") closePhotos(); });
   $("#photosPinForm").addEventListener("submit", e => {
@@ -1113,8 +1219,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     paintPhotos();
   });
   Photos.loadAll().then(() => { if (currentRoute().name === "shop") render(); });
-  $("#resetCancel").addEventListener("click", closeReset);
-  $("#resetForm").addEventListener("submit", doReset);
+  $("#resetNo").addEventListener("click", closeReset);
+  $("#resetYes").addEventListener("click", doReset);
   $("#resetPanel").addEventListener("click", e => { if (e.target.id === "resetPanel") closeReset(); });
   onLeaveGlobal = closeScan;
   addEventListener("hashchange", () => { if (location.hash === "#exhibits") { history.replaceState(null, "", "#/"); return; } navigate(); });
@@ -1125,5 +1231,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#loader").classList.add("done");
   setTimeout(() => ($("#loader").hidden = true), 900);
   prefetchWiki();
+  applyRole();
   await showGate();
+  // someone may have just logged in as admin at the gate: redraw so everything is unlocked
+  if (Store.isAdmin()) { applyRole(); render(); }
 });

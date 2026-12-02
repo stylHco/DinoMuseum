@@ -18,6 +18,38 @@ function countdown(words = ["3", "2", "1", "GO!"]) {
   });
 }
 
+// ---------------- HIDDEN PRIZES ----------------
+// A hidden prize is never drawn as a picture. Instead a black shape is cut out in the picture's
+// outline (CSS mask) with a gold outline around it and a big "?". If anything fails, the worst case
+// is a plain black box, so the real prize can never show before it's bought / won.
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+// Your own picture (images/custom/<id>.png or .jpg) wins; without one the built-in default shows.
+const artSrcs = item => [`images/custom/${item.id}.png`, `images/custom/${item.id}.jpg`, item.image];
+function nextArt(img) {
+  const rest = (img.dataset.next || "").split("|").filter(Boolean);
+  if (!rest.length) { img.onerror = null; return; }
+  img.dataset.next = rest.slice(1).join("|");
+  img.src = rest[0];
+}
+function realArt(srcs, alt) {
+  const [first, ...rest] = srcs.filter(Boolean);
+  return `<img src="${first}" data-next="${esc(rest.join("|"))}" alt="${esc(alt)}" onerror="nextArt(this)">`;
+}
+function hiddenArt(srcs) {
+  return `<span class="sil-wrap" aria-hidden="true"><span class="sil" data-srcs="${esc(srcs.filter(Boolean).join("|"))}"></span></span>
+          <span class="mystery-mark" aria-hidden="true">?</span>`;
+}
+// give each black shape the outline of the first picture that actually loads
+function shapeHidden(root) {
+  $$(".sil[data-srcs]", root).forEach(async el => {
+    for (const src of el.dataset.srcs.split("|")) {
+      const ok = await new Promise(r => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = src; });
+      if (ok) { el.style.webkitMaskImage = el.style.maskImage = `url("${src}")`; el.classList.add("shaped"); break; }
+    }
+    el.classList.add("ready");
+  });
+}
+
 function lockedPanel(view, title, text, href, label) {
   view.innerHTML = `
   <section class="locked-panel">
@@ -59,7 +91,7 @@ Views.hunt = view => {
       view.innerHTML = `
       <section class="hunt-done">
         <p class="kicker">The Coin Hunt is over</p>
-        <img class="big-coin spin" src="images/coin.svg" alt="">
+        <img class="big-coin spin" src="images/coin.png" alt="">
         <h1 class="title-xl">You found <span class="gold">${h.found}</span> coin${h.found === 1 ? "" : "s"}!</h1>
         <p class="lead">${h.found >= CONFIG.totalCoins ? "Every single one. A true fossil hunter." : `Out of ${CONFIG.totalCoins} hidden around the museum.`}</p>
         <a class="btn btn-xl" href="#/shop" data-go="zoom">${icon("bag")} Open the Gift Shop</a>
@@ -84,7 +116,7 @@ Views.hunt = view => {
           <li>Every time you find one, tap <b>I found one!</b></li>
           <li>Every coin you find can be spent in the Gift Shop. The Final Duel is in there too.</li>
         </ol>
-        <img class="big-coin float" src="images/coin.svg" alt="What the coins look like">
+        <img class="big-coin float" src="images/coin.png" alt="What the coins look like">
         <p class="small muted">This is what you're looking for.</p>
         <button class="btn btn-xl pulse" id="startHunt">Start the hunt</button>
       </section>`;
@@ -116,7 +148,7 @@ Views.hunt = view => {
         </div>
       </div>
       <div class="found"><span class="found-n" id="foundN">${h.found}</span><span class="found-of">/ ${CONFIG.totalCoins} coins</span></div>
-      <button class="coin-btn" id="plusBtn"><img src="images/coin.svg" alt=""><span>I found one!</span></button>
+      <button class="coin-btn" id="plusBtn"><img src="images/coin.png" alt=""><span>I found one!</span></button>
       <div class="tray" id="tray">${Array.from({ length: CONFIG.totalCoins }, (_, k) => `<i class="${k < h.found ? "on" : ""}"></i>`).join("")}</div>
       <div class="row-btns">
         <button class="btn ghost small" id="undoBtn">Undo</button>
@@ -176,7 +208,7 @@ Views.hunt = view => {
 // ---------------- GIFT SHOP ----------------
 Views.shop = view => {
   const s = Store.get();
-  if (!s.hunt.done) {
+  if (!s.hunt.done && !Store.isAdmin()) {
     return lockedPanel(view, "The Gift Shop is closed", "Finish the coin hunt first. Every coin you find can be spent here.", "#/hunt", "Go to the Coin Hunt");
   }
 
@@ -184,6 +216,7 @@ Views.shop = view => {
 
   function card(item) {
     const owned = Store.owns(item.id);
+    const seen = owned;   // hidden until bought, for everyone (the admin sees the shop exactly as she will)
     const photo = Photos.get(item.id);
     const missing = (item.requires || []).filter(r => !Store.owns(r));
     const short = Store.coins() < item.price;
@@ -191,18 +224,15 @@ Views.shop = view => {
     if (!owned) {
       const why = missing.length ? `Needs ${missing.map(nameOf).join(" + ")}` : short ? `You need ${item.price - Store.coins()} more` : "";
       btn = `<button class="btn buy ${missing.length || short ? "cant" : ""}" data-id="${item.id}">
-          Buy · <b>${item.price}</b> <img src="images/coin.svg" alt="coins">
+          Buy · <b>${item.price}</b> <img src="images/coin.png" alt="coins">
         </button>${why ? `<p class="why">${why}</p>` : ""}`;
     }
     return `
     <article class="item ${owned ? "owned" : ""} ${item.id === "duel" ? "feature" : ""}" id="item-${item.id}">
       ${owned ? `<span class="owned-badge">${icon("check")} Yours</span>` : `<span class="price-tag">${item.price}</span>`}
-      <div class="item-art ${photo ? (photo.cut ? "is-cut" : "is-photo") : ""}">
-        <img class="${owned ? "" : "shadowed"}" src="${photo ? photo.src : item.image}" alt="${owned || !item.mystery ? item.name : "A hidden treasure"}" onerror="this.onerror=null;this.src='${item.fallback}'">
-        ${!owned && photo && !photo.cut ? `<span class="mystery-mark" aria-hidden="true">?</span>` : ""}
-      </div>
+      <div class="item-art">${seen ? realArt([photo && photo.src, ...artSrcs(item)], item.name) : hiddenArt([photo && photo.src, ...artSrcs(item)])}</div>
       <p class="item-tag">${item.tag}</p>
-      <h3 class="item-name">${owned || !item.mystery ? item.name : "???"}</h3>
+      <h3 class="item-name">${seen || !item.mystery ? item.name : "???"}</h3>
       <p class="item-desc">${item.desc}</p>
       ${owned ? `<p class="item-reveal">${item.reveal}</p>${item.id === "duel" ? `<a class="btn" href="#/duel" data-go="zoom">${icon("swords")} Enter the arena</a>` : ""}` : btn}
     </article>`;
@@ -214,12 +244,15 @@ Views.shop = view => {
       <p class="kicker">The Game Wing · Part 2</p>
       <h1 class="title-xl">The Mystery Gift Shop</h1>
       <p class="lead">Every treasure hides in the shadows until it's yours. Spend wisely.</p>
-      <div class="purse"><img src="images/coin.svg" alt=""><span><b id="purseN">${Store.coins()}</b> coin${Store.coins() === 1 ? "" : "s"} to spend</span></div>
+      <div class="purse"><img src="images/coin.png" alt=""><span><b id="purseN">${Store.coins()}</b> coin${Store.coins() === 1 ? "" : "s"} to spend</span></div>
       <div class="items">${CONFIG.catalog.map(card).join("")}</div>
     </section>`;
 
     $$(".buy").forEach(b => b.onclick = () => buy(b.dataset.id, b));
+    shapeHidden(view);
   }
+
+
 
   async function buy(id, btn) {
     const item = CONFIG.catalog.find(c => c.id === id);
@@ -240,8 +273,8 @@ Views.shop = view => {
 
     // the reveal
     cardEl.classList.add("revealing");
-    $("img", art).classList.remove("shadowed");
-    const mark = $(".mystery-mark", art); if (mark) mark.remove();
+    const ph = Photos.get(item.id);
+    art.innerHTML = realArt([ph && ph.src, ...artSrcs(item)], item.name);
     $(".item-name", cardEl).textContent = item.name;
     Sound.chime();
     FX.burstAt(art, { count: 40, speed: 6 });
@@ -259,14 +292,14 @@ Views.shop = view => {
 // ---------------- FINAL DUEL ----------------
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 const BONE_X = '<svg viewBox="0 0 100 100" aria-hidden="true"><path class="bone-x" pathLength="1" d="M22 22 L78 78"/><path class="bone-x b2" pathLength="1" d="M78 22 L22 78"/><circle cx="20" cy="20" r="7"/><circle cx="80" cy="80" r="7"/><circle cx="80" cy="20" r="7"/><circle cx="20" cy="80" r="7"/></svg>';
-const COIN_MARK = '<img src="images/coin.svg" alt="">';
+const COIN_MARK = '<img class="skull-coin" src="images/skull-coin.png" alt="">';
 
 let duelMode = "real";
 const R = { active: false, turn: "her", board: Array(9).fill(null), line: null, endAt: 0, timer: null, lastSec: null, awaitingNext: false, roundMsg: "" };
 
 Views.duel = view => {
   const s = Store.get(), d = s.duel;
-  if (!Store.owns("duel")) {
+  if (!Store.owns("duel") && !Store.isAdmin()) {
     return lockedPanel(view, "The arena is locked", "Buy the Final Duel Ticket in the Gift Shop to challenge the curator.", "#/shop", "Go to the Gift Shop");
   }
 
@@ -413,16 +446,21 @@ Views.duel = view => {
     </div>`;
   }
 
+  // The grand prize card: blacked out with a "?" until she wins the duel, then the real picture.
+  function grandPrizeHTML(revealed) {
+    const g = CONFIG.grandPrize, photo = Photos.get(g.id);
+    return `
+      <figure class="grand-prize ${revealed ? "won" : ""}">
+        <div class="item-art">${revealed ? realArt([photo && photo.src, ...artSrcs(g)], g.name) : hiddenArt([photo && photo.src, ...artSrcs(g)])}</div>
+        <figcaption>${revealed ? g.name : "The Grand Prize · win the duel to reveal it"}</figcaption>
+      </figure>`;
+  }
+
   function finalHTML() {
     if (d.winner === "her") {
       return `
       <section class="victory">
-        <svg class="trophy" viewBox="298 42 100 68" aria-hidden="true">
-          <path d="M302 70 L304 56 L330 46 L360 46 L382 52 L394 62 L394 74 L360 78 L330 80 L312 82 Z"/>
-          <circle cx="340" cy="58" r="6" class="hole"/><ellipse cx="364" cy="63" rx="9" ry="5" class="hole"/><ellipse cx="318" cy="68" rx="6" ry="7" class="hole"/>
-          <path d="M346 79 L349 87 L352 79 Z M356 78 L359 86 L362 78 Z M366 77 L369 85 L372 77 Z M376 76 L379 84 L382 76 Z M386 75 L388 82 L390 75 Z"/>
-          <path d="M312 88 L336 95 L388 93 L386 101 L336 105 L316 98 Z"/>
-        </svg>
+        ${grandPrizeHTML(true)}
         <p class="kicker">Champion · ${d.her} – ${d.cur}</p>
         <h1 class="title-xl">${CONFIG.grandPrizeTitle}</h1>
         <p class="lead">${CONFIG.grandPrizeHint}</p>
@@ -431,6 +469,7 @@ Views.duel = view => {
     }
     return `
     <section class="defeat">
+      ${grandPrizeHTML(false)}
       <p class="kicker">${d.her} – ${d.cur}</p>
       <h1 class="title-l">The curator wins… this time</h1>
       <p class="lead">Every champion deserves a rematch.</p>
@@ -462,6 +501,7 @@ Views.duel = view => {
       </div>
 
       ${d.winner ? finalHTML() : `
+        ${grandPrizeHTML(false)}
         <div class="tabs" role="tablist">
           <button role="tab" class="tab ${duelMode === "real" ? "on" : ""}" data-mode="real" aria-selected="${duelMode === "real"}" ${R.active ? "disabled" : ""}>Real board</button>
           <button role="tab" class="tab ${duelMode === "digital" ? "on" : ""}" data-mode="digital" aria-selected="${duelMode === "digital"}" ${R.active ? "disabled" : ""}>Digital board</button>
@@ -472,6 +512,7 @@ Views.duel = view => {
       `}
     </section>`;
 
+    shapeHidden(view);
     $$(".tab").forEach(t => t.onclick = () => { duelMode = t.dataset.mode; R.roundMsg = ""; Sound.whoosh(); paint(); });
     $$(".cell").forEach(c => c.onclick = () => place(+c.dataset.k));
     const sr = $("#startRound"); if (sr) sr.onclick = startRound;
