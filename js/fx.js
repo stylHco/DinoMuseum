@@ -121,7 +121,7 @@ const FX = (() => {
         if (!fromEl || !toEl) return res();
         const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
         const img = document.createElement("img");
-        img.src = "images/coin.svg"; img.className = "flying-coin"; img.alt = "";
+        img.src = "images/coin.png"; img.className = "flying-coin"; img.alt = "";
         img.style.left = (a.left + a.width / 2 - 18) + "px"; img.style.top = (a.top + a.height / 2 - 18) + "px";
         document.body.appendChild(img);
         const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
@@ -158,6 +158,8 @@ const FX = (() => {
       setTimeout(() => wrap.remove(), 1500);
     });
   }
+
+
 
   return { mount, burst, burstAt, dust, coinRain, confetti, shake, flyCoin, footprints, FOOT };
 })();

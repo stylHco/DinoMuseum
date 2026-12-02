@@ -26,12 +26,28 @@ const CONFIG = {
   // Set it to "" to switch the code screen off.
   accessCodeHash: "7af95ce09b0a423bdb5588c7a2957c5667f558771432d16d2409b04887420c50",
 
+  // Admin password: skips the opening countdown. Typed exactly (case-sensitive).
+  // To change it, run:  echo -n YOURPASSWORD | shasum -a 256   and paste the result below.
+  adminCodeHash: "c01d75c6601420af4b188a92daa4bd74758919d34ab003eaeec548aaa16f2e24",
+
+  // Event day. Guests who arrive before this see a countdown instead of the museum.
+  // Local time on the visitor's device. Set it to "" to switch the countdown off.
+  openDate: "2026-12-12T00:00:00",
+
   grandPrizeTitle: "The Grand Fossil is yours",
   grandPrizeHint: "Ask the curator to open the vault.",
+  // The grand prize picture: hidden (black outline + ?) during the duel, revealed when she wins.
+  // To use your own picture, put images/custom/grand.png (or .jpg) in the repository.
+  grandPrize: {
+    id: "grand",
+    name: "The Grand Fossil",
+    image: "images/items/grand.svg"
+  },
 
   // ---------- Gift shop ----------
-  // Put your own photos in images/items/ (transparent PNG looks best) using these file names.
-  // Until you do, the drawn placeholder (fallback) is used. Everything shows as a black
+  // "image" is the built-in default. To use your own picture instead, put it in images/custom/
+  // named after the id: board.png, marks.png, prize1.png, duel.png, grand.png (.jpg works too).
+  // Remove it again and the default comes back. Everything shows as a black
   // silhouette until it is bought. Prices total 20, so only finding every coin buys everything,
   // and reaching the duel (board + marks + ticket) takes 15.
   catalog: [
@@ -40,8 +56,7 @@ const CONFIG = {
       name: "The Duel Board",
       tag: "Tic-tac-toe base",
       price: 4,
-      image: "images/items/board.png",
-      fallback: "images/items/board.svg",
+      image: "images/items/board.svg",
       desc: "The arena where the final battle is fought.",
       reveal: "The curator will set up the board in the arena."
     },
@@ -50,8 +65,7 @@ const CONFIG = {
       name: "The Dino Marks",
       tag: "Tic-tac-toe pieces",
       price: 3,
-      image: "images/items/marks.png",
-      fallback: "images/items/marks.svg",
+      image: "images/items/marks.svg",
       desc: "Your golden dino pieces. No duel without them.",
       reveal: "Your dino marks are waiting next to the board."
     },
@@ -62,7 +76,6 @@ const CONFIG = {
       mystery: true,
       price: 5,
       image: "images/items/prize1.png",
-      fallback: "images/items/gift.svg",
       desc: "Something precious, hiding in the shadows.",
       reveal: "Look where the coffee sleeps."
     },
@@ -72,8 +85,7 @@ const CONFIG = {
       tag: "Entry to the arena",
       price: 8,
       requires: ["board", "marks"],
-      image: "images/items/duel.png",
-      fallback: "images/items/duel.svg",
+      image: "images/items/duel.svg",
       desc: "Challenge the curator. Win best of three and claim the Grand Fossil.",
       reveal: "The arena is open. Face the curator!"
     }

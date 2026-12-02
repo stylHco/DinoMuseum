@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160">
+  <!-- The Grand Fossil: a golden dino skull on a museum plinth (default picture until a photo is added) -->
+  <rect x="46" y="128" width="108" height="14" rx="3" fill="#7a4b00"/>
+  <rect x="56" y="118" width="88" height="12" rx="3" fill="#9b6a10"/>
+  <path d="M30 70 L36 46 L78 30 L122 30 L154 40 L172 56 L172 74 L122 80 L78 84 L50 88 Z" fill="#ffd84a"/>
+  <path d="M30 70 L36 46 L78 30 L122 30 L154 40 L172 56 L172 74 L122 80 L78 84 L50 88 Z" fill="none" stroke="#c99a1e" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="92" cy="52" r="9" fill="#7a4b00"/>
+  <ellipse cx="128" cy="59" rx="13" ry="7" fill="#7a4b00"/>
+  <ellipse cx="58" cy="64" rx="9" ry="10" fill="#7a4b00"/>
+  <path d="M100 84 L104 96 L108 84 Z M114 82 L118 94 L122 82 Z M128 81 L132 93 L136 81 Z M142 79 L146 90 L150 79 Z M156 77 L159 87 L162 77 Z" fill="#fff6d2"/>
+  <path d="M50 92 L82 102 L160 99 L158 110 L82 115 L56 106 Z" fill="#ffd84a" stroke="#c99a1e" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M100 118 L100 112" stroke="#9b6a10" stroke-width="6"/>
+</svg>

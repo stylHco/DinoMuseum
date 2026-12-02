@@ -78,7 +78,9 @@ const Store = (() => {
     reset() { s = fresh(); save(); },
     resetWing() { const f = fresh(); s.hunt = f.hunt; s.bought = f.bought; s.duel = f.duel; s.bonus = 0; save(); },
     visit(i) { if (!s.visited.includes(i)) { s.visited.push(i); save(); } },
-    tourDone: () => s.unlocked || !CONFIG.requireFullTour || s.visited.length >= DINOS.length,
+    // Logged in with the admin password: every room and treasure is open.
+    isAdmin: () => { try { return !!CONFIG.adminCodeHash && localStorage.getItem("dinoAccess") === CONFIG.adminCodeHash; } catch (e) { return false; } },
+    tourDone: () => Store.isAdmin() || s.unlocked || !CONFIG.requireFullTour || s.visited.length >= DINOS.length,
     spent: () => s.bought.reduce((t, id) => t + ((CONFIG.catalog.find(c => c.id === id) || {}).price || 0), 0),
     coins: () => s.hunt.found + s.bonus - Store.spent(),
     owns: id => s.bought.includes(id)
