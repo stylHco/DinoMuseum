@@ -38,6 +38,11 @@ Page changes use a gold curtain that types out the next page's name. On a comput
 - `images/tickets/`: the printed designs as images (`admission-ticket.png`, `host-pass.png`, `museum-leaflet.png`), rendered at 2× from the Ticket project.
 - `images/coin.png`: you can swap in a photo of your printed coin, but keep the same file name or update `data.js`.
 
+## Languages (English · Ελληνικά)
+Switch with **EN · ΕΛ** in the top bar (on phones it's at the top of the menu, and on the entrance screen). The choice is remembered on that device; a phone set to Greek opens in Greek the first time.
+- `js/i18n.js` holds every interface text (`STR`) and the Greek dinosaur facts, hall names and prizes (`DATA_TR`). The English for the museum content stays in `js/data.js`.
+- In Greek, "From the encyclopedia" shows the Greek Wikipedia summary when one exists; narration uses the phone's Greek voice if it has one.
+
 ## Resetting the game
 Open the menu (top right). Anyone can use these, no PIN needed; each asks **Yes / No** first:
 - **Reset the game**: clears the coin hunt, coins, gift shop and duel. The tour stays done.

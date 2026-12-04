@@ -100,6 +100,30 @@ function mediaList(title) {
     .catch(() => []));
 }
 
+// ---------- Greek encyclopedia summary ----------
+// Finds the Greek Wikipedia article linked from the English one. Resolves to { extract, url } (empty when there is none).
+const wikiElCache = {};
+function wikiEl(title) {
+  if (wikiElCache[title]) return wikiElCache[title];
+  const key = "wikiEl1:" + title;
+  try { const hit = JSON.parse(localStorage.getItem(key)); if (hit) return (wikiElCache[title] = Promise.resolve(hit)); } catch (e) {}
+  return (wikiElCache[title] = fetch("https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=langlinks&lllang=el&titles=" + encodeURIComponent(title))
+    .then(r => r.json())
+    .then(j => {
+      const page = Object.values((j.query && j.query.pages) || {})[0];
+      const link = page && page.langlinks && page.langlinks[0];
+      const elTitle = link && (link["*"] || link.title);
+      if (!elTitle) return null;
+      return fetch("https://el.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(elTitle.replace(/ /g, "_"))).then(r => (r.ok ? r.json() : null));
+    })
+    .then(j => {
+      const info = { extract: (j && j.extract) || "", url: (j && j.content_urls && j.content_urls.desktop.page) || "" };
+      try { localStorage.setItem(key, JSON.stringify(info)); } catch (e) {}
+      return info;
+    })
+    .catch(() => { delete wikiElCache[title]; return { extract: "", url: "" }; }));
+}
+
 // ---------- real 3D scans (Sketchfab) ----------
 function scanEmbed(uid) {
   return `https://sketchfab.com/models/${uid}/embed?autostart=1&preload=1&ui_theme=dark&ui_infos=0&ui_hint=2&ui_settings=0&ui_vr=0&ui_ar=0&ui_help=0&ui_annotations=0&dnt=1&autospin=0.25`;
@@ -108,12 +132,12 @@ function openScan(d, which = "scan") {
   const m = which === "live" ? d.live : d.scan;
   if (!m) return;
   const o = $("#scanOverlay");
-  $("#scanKicker").textContent = which === "live" ? "Meet it alive · 3D" : "Real fossil · 3D scan";
+  $("#scanKicker").textContent = which === "live" ? t("scan.liveKicker") : t("scan.scanKicker");
   $("#scanTitle").textContent = d.name;
   $("#scanCredit").innerHTML = which === "live"
-    ? `3D model “${m.title}” by ${m.by}, an artist's reconstruction of the living animal · <a href="https://sketchfab.com/3d-models/${m.uid}" target="_blank" rel="noopener">Sketchfab</a>`
-    : `${m.cousin ? `No scan of ${d.name} exists yet, so this is ${m.cousin}. ` : ""}3D scan of a real fossil: “${m.title}” by ${m.by} · <a href="https://sketchfab.com/3d-models/${m.uid}" target="_blank" rel="noopener">Sketchfab</a>`;
-  $("#scanFrame").innerHTML = `<iframe title="${which === "live" ? "3D model" : "3D scan"} of ${m.title}" src="${scanEmbed(m.uid)}" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>`;
+    ? `${t("scan.liveCredit", m.title, m.by)} · <a href="https://sketchfab.com/3d-models/${m.uid}" target="_blank" rel="noopener">Sketchfab</a>`
+    : `${m.cousin ? t("scan.noScan", d.name, m.cousin) : ""}${t("scan.scanCredit", m.title, m.by)} · <a href="https://sketchfab.com/3d-models/${m.uid}" target="_blank" rel="noopener">Sketchfab</a>`;
+  $("#scanFrame").innerHTML = `<iframe title="${which === "live" ? t("scan.liveFrame", m.title) : t("scan.scanFrame", m.title)}" src="${scanEmbed(m.uid)}" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>`;
   o.hidden = false;
   requestAnimationFrame(() => o.classList.add("show"));
   Sound.whoosh();
@@ -227,16 +251,16 @@ function curatorTap() {
   walletTimer = setTimeout(() => (walletTaps = 0), 1500);
   if (walletTaps < 5) return;
   walletTaps = 0;
-  const pin = prompt("Curator PIN");
+  const pin = prompt(t("cur.pin"));
   if (pin === null) return;
-  if (pin !== CONFIG.curatorPin) { Sound.buzzer(); toast("Wrong PIN. Nice try, explorer!"); return; }
-  const cmd = prompt("Curator panel\n\n• A number like 3 or -2 to add/remove coins\n• unlock = open the Game Wing\n• duel = reset the duel score\n• reset = wipe everything");
+  if (pin !== CONFIG.curatorPin) { Sound.buzzer(); toast(t("cur.wrongPin")); return; }
+  const cmd = prompt(t("cur.panel"));
   if (!cmd) return;
   const s = Store.get(), v = cmd.trim().toLowerCase();
-  if (v === "unlock") { s.unlocked = true; Store.save(); toast("Game Wing unlocked."); }
-  else if (v === "duel") { s.duel = { her: 0, cur: 0, round: 1, winner: null }; Store.save(); toast("Duel score reset."); }
-  else if (v === "reset") { if (confirm("Wipe all progress?")) { Store.reset(); toast("Fresh start."); location.hash = "#/"; } }
-  else if (!isNaN(parseInt(v, 10))) { s.bonus += parseInt(v, 10); Store.save(); Sound.coin(); toast(`Wallet adjusted by ${parseInt(v, 10)}.`, true); }
+  if (v === "unlock") { s.unlocked = true; Store.save(); toast(t("cur.unlocked")); }
+  else if (v === "duel") { s.duel = { her: 0, cur: 0, round: 1, winner: null }; Store.save(); toast(t("cur.duelReset")); }
+  else if (v === "reset") { if (confirm(t("cur.wipe"))) { Store.reset(); toast(t("cur.fresh")); location.hash = "#/"; } }
+  else if (!isNaN(parseInt(v, 10))) { s.bonus += parseInt(v, 10); Store.save(); Sound.coin(); toast(t("cur.wallet", parseInt(v, 10)), true); }
   bumpWallet();
   render();
 }
@@ -257,8 +281,8 @@ function parseRoute(h) {
 }
 const currentRoute = () => parseRoute(location.hash);
 function labelFor(r) {
-  if (r.name === "dino") { const d = DINOS[clamp(parseInt(r.arg, 10) - 1, 0, DINOS.length - 1)]; return d ? d.name : "Exhibit"; }
-  return { home: "The Museum", map: "The Map", hunt: "Coin Hunt", shop: "Gift Shop", duel: "Final Duel" }[r.name] || "The Museum";
+  if (r.name === "dino") { const d = DINOS[clamp(parseInt(r.arg, 10) - 1, 0, DINOS.length - 1)]; return d ? d.name : t("route.exhibit"); }
+  return { home: t("route.home"), map: t("route.map"), hunt: t("menu.hunt"), shop: t("menu.shop"), duel: t("menu.duel") }[r.name] || t("route.home");
 }
 function moodFor(name) {
   if (name === "hunt") { const h = Store.get().hunt; return h.start && !h.done ? "hunt" : "museum"; }
@@ -310,19 +334,23 @@ async function navigate() {
 //  "game"   → the Game Wing (coin hunt, coins, gift shop, duel). The tour stays done.
 //  "museum" → everything: the tour and the Game Wing. The login stays remembered.
 const RESETS = {
-  game: { title: "Reset the game", text: "This clears the coin hunt, all coins, the gift shop and the duel. The dinosaur tour stays done.", done: "The Game Wing has been reset.", go: "#/hunt" },
-  museum: { title: "Reset the museum", text: "This starts the whole museum again: the dinosaur tour, the coin hunt, coins, gift shop and duel.", done: "Fresh start. The museum is brand new.", go: "#/" }
+  game: { title: "menu.resetGame", text: "reset.game.text", done: "reset.game.done", go: "#/hunt" },
+  museum: { title: "menu.resetMuseum", text: "reset.museum.text", done: "reset.museum.done", go: "#/" }
 };
 let resetWhat = null;
 function openReset(what) {
   closeMenu();
   resetWhat = what;
-  $("#resetTitle").textContent = RESETS[what].title;
-  $("#resetText").textContent = RESETS[what].text;
+  paintReset();
   const p = $("#resetPanel");
   p.hidden = false;
   requestAnimationFrame(() => p.classList.add("show"));
   setTimeout(() => $("#resetNo").focus(), 300);
+}
+function paintReset() {
+  if (!RESETS[resetWhat]) return;
+  $("#resetTitle").textContent = t(RESETS[resetWhat].title);
+  $("#resetText").textContent = t(RESETS[resetWhat].text);
 }
 function closeReset() {
   const p = $("#resetPanel");
@@ -336,7 +364,7 @@ function doReset() {
   galleryFilter = "all";
   closeReset();
   Sound.chime();
-  toast(r.done);
+  toast(t(r.done));
   bumpWallet();
   if (location.hash === r.go) render(); else location.hash = r.go;
 }
@@ -367,10 +395,10 @@ function paintPhotos() {
       <div class="photo-thumb ${ph ? "" : "empty"}">${ph ? `<img src="${ph.src}" alt="">` : realArt(artSrcs(item), "")}</div>
       <div class="photo-info">
         <b>${item.name}</b>
-        <small>${ph ? (ph.cut ? "Your cut-out photo" : "Your photo") : "Default picture"}</small>
+        <small>${ph ? (ph.cut ? t("photos.yourCut") : t("photos.yours")) : t("photos.default")}</small>
         <div class="photo-btns">
-          <label class="btn small"><input type="file" accept="image/*" data-id="${item.id}" hidden>${ph ? "Change" : "Choose photo"}</label>
-          ${ph ? `<button type="button" class="btn ghost small" data-save="${item.id}">Save file</button><button type="button" class="btn ghost small" data-remove="${item.id}">Remove</button>` : ""}
+          <label class="btn small"><input type="file" accept="image/*" data-id="${item.id}" hidden>${ph ? t("photos.change") : t("photos.choose")}</label>
+          ${ph ? `<button type="button" class="btn ghost small" data-save="${item.id}">${t("photos.save")}</button><button type="button" class="btn ghost small" data-remove="${item.id}">${t("photos.remove")}</button>` : ""}
         </div>
       </div>
     </div>`;
@@ -383,8 +411,8 @@ function paintPhotos() {
       const rec = await preparePhoto(f);
       const ok = await Photos.set(inp.dataset.id, rec);
       Sound.coin();
-      toast(ok ? "Photo saved." : "Photo added for now, but this browser can't keep it after closing.");
-    } catch (e) { Sound.buzzer(); toast("That file couldn't be read as a photo."); }
+      toast(ok ? t("photos.saved") : t("photos.temp"));
+    } catch (e) { Sound.buzzer(); toast(t("photos.bad")); }
     paintPhotos();
   }));
   $$("[data-remove]", list).forEach(b => b.addEventListener("click", async () => { await Photos.remove(b.dataset.remove); paintPhotos(); }));
@@ -407,7 +435,7 @@ async function savePhotoFile(id) {
   const a = document.createElement("a");
   a.href = url; a.download = `${id}.png`;
   document.body.appendChild(a); a.click(); a.remove();
-  toast(`Saved ${id}.png. Put it in images/custom/ in the repository and publish, so every browser shows it.`);
+  toast(t("photos.savedFile", id));
 }
 
 // ---------- menu ----------
@@ -564,7 +592,7 @@ function askCode() {
         else if (!/[a-z]/i.test(input.value) && (await sha256(input.value.replace(/\D/g, ""))) === CONFIG.accessCodeHash) hash = CONFIG.accessCodeHash;
       } catch (x) { hash = null; }
       if (!hash) {
-        err.textContent = "That's not the code. Try again.";
+        err.textContent = t("gate.wrongCode");
         input.value = "";
         form.classList.remove("nope"); void form.offsetWidth; form.classList.add("nope");
         if (navigator.vibrate) navigator.vibrate(120);
@@ -614,7 +642,7 @@ function showGate() {
       await sleep(1100);
       gate.hidden = true;
       res();
-      if (withSound && currentRoute().name === "home") setTimeout(() => Sound.speak(`Welcome to the Golden Dino Museum. Scroll to explore.`), 600);
+      if (withSound && currentRoute().name === "home") setTimeout(() => Sound.speak(t("welcome")), 600);
     };
     document.body.classList.remove("locked");
     $("#enterBtn").onclick = () => go(true);
@@ -631,7 +659,7 @@ Views.home = view => {
   const counts = Object.keys(HALLS).reduce((o, k) => (o[k] = DINOS.filter(d => d.hall === k).length, o), {});
   const visited = s.visited.length, tour = Store.tourDone();
   const heroDino = DINOS[DINOS.length - 1];
-  const statement = `Welcome to a museum built for one. Today you will *discover* twenty giants, *hunt* for hidden gold and *duel* the curator for the Grand Fossil.`;
+  const statement = t("home.statement");
   const words = statement.split(" ").map(w => w.startsWith("*") ? `<b class="w">${w.replace(/\*/g, "")}</b>` : `<span class="w">${w}</span>`).join(" ");
   const nextUnseen = DINOS.findIndex((d, i) => !s.visited.includes(i));
   const tourHref = `#/dino/${nextUnseen >= 0 ? nextUnseen + 1 : 1}`;
@@ -639,31 +667,31 @@ Views.home = view => {
 
   view.innerHTML = `
   <section class="hero">
-    <div class="hero-media" id="heroMedia"><img id="heroImg" alt="Tyrannosaurus rex skeleton"><span class="fallback" aria-hidden="true"></span></div>
+    <div class="hero-media" id="heroMedia"><img id="heroImg" alt="${t("home.heroAlt")}"><span class="fallback" aria-hidden="true"></span></div>
     <div class="hero-shade"></div>
     <div class="hero-grid wrap">
-      <p class="kicker hero-kicker" data-decode>Anniversary exhibition — 12.12.2026</p>
+      <p class="kicker hero-kicker" data-decode>${t("home.kicker")}</p>
       <h1 class="hero-title" id="heroTitle">
-        <span class="line serif">the golden</span>
-        <span class="line big">Dino</span>
-        <span class="line big">Museum<sup>®</sup></span>
+        <span class="line serif">${t("home.t1")}</span>
+        <span class="line big">${t("home.t2")}</span>
+        <span class="line big">${t("home.t3")}<sup>®</sup></span>
       </h1>
       <aside class="programme" data-reveal>
-        <p class="kicker">Today's programme</p>
-        <a href="${tourHref}" class="prog-row"><span class="pn">01</span><span class="pt">The Tour</span><span class="pv">${visited}/${DINOS.length}</span></a>
-        <a href="#/hunt" class="prog-row"><span class="pn">02</span><span class="pt">The Coin Hunt</span><span class="pv">${CONFIG.huntMinutes}:00</span></a>
-        <a href="#/duel" class="prog-row"><span class="pn">03</span><span class="pt">The Final Duel</span><span class="pv">Best of 3</span></a>
+        <p class="kicker">${t("home.programme")}</p>
+        <a href="${tourHref}" class="prog-row"><span class="pn">01</span><span class="pt">${t("step.tour")}</span><span class="pv">${visited}/${DINOS.length}</span></a>
+        <a href="#/hunt" class="prog-row"><span class="pn">02</span><span class="pt">${t("step.hunt")}</span><span class="pv">${CONFIG.huntMinutes}:00</span></a>
+        <a href="#/duel" class="prog-row"><span class="pn">03</span><span class="pt">${t("step.duel")}</span><span class="pv">${t("bestOf3")}</span></a>
       </aside>
       <div class="hero-ctas">
-        <a class="btn" href="${tourHref}">${visited ? "Continue the tour" : "Start the tour"} ${icon("dr")}</a>
-        <a class="btn ghost" href="#/map">${icon("map")} Map</a>
+        <a class="btn" href="${tourHref}">${visited ? t("home.continue") : t("home.start")} ${icon("dr")}</a>
+        <a class="btn ghost" href="#/map">${icon("map")} ${t("map")}</a>
       </div>
     </div>
     <p class="hero-credit" id="heroCredit"></p>
-    <a href="#exhibits" class="badge" id="scrollBadge" aria-label="Scroll to the exhibits">
+    <a href="#exhibits" class="badge" id="scrollBadge" aria-label="${t("home.scrollAria")}">
       <svg viewBox="0 0 120 120" class="badge-ring" aria-hidden="true">
         <defs><path id="circ" d="M60 60 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0"/></defs>
-        <text><textPath href="#circ">SCROLL TO EXPLORE • 20 DINOSAURS • </textPath></text>
+        <text><textPath href="#circ">${t("home.ring")}</textPath></text>
       </svg>
       <img src="images/coin.png" alt="">
     </a>
@@ -672,36 +700,36 @@ Views.home = view => {
   <section class="statement paper">
     <div class="gridlines" aria-hidden="true"></div>
     <div class="wrap">
-      <p class="kicker" data-decode>About the exhibition</p>
+      <p class="kicker" data-decode>${t("home.about")}</p>
       <p class="statement-text" id="statement">${words}</p>
       <div class="facts-row">
-        <div data-reveal><span class="fr-n" data-count="20">0</span><span class="fr-l">real dinosaurs</span></div>
-        <div data-reveal><span class="fr-n" data-count="165">0</span><span class="fr-l">million years of history</span></div>
-        <div data-reveal><span class="fr-n" data-count="${scans}">0</span><span class="fr-l">real fossil scans to spin in 3D</span></div>
+        <div data-reveal><span class="fr-n" data-count="20">0</span><span class="fr-l">${t("home.f1")}</span></div>
+        <div data-reveal><span class="fr-n" data-count="165">0</span><span class="fr-l">${t("home.f2")}</span></div>
+        <div data-reveal><span class="fr-n" data-count="${scans}">0</span><span class="fr-l">${t("home.f3")}</span></div>
       </div>
     </div>
   </section>
 
   <section class="charge" id="charge">
     <div class="charge-sticky">
-      <div class="charge-media" id="chargeMedia"><img id="chargeImg" alt="Tyrannosaurus rex"></div>
+      <div class="charge-media" id="chargeMedia"><img id="chargeImg" alt="${t("home.trexAlt")}"></div>
       <div class="charge-vignette"></div>
-      <p class="cap" data-from="0.02" data-to="0.24">66 million years ago…</p>
-      <p class="cap" data-from="0.26" data-to="0.48">…they ruled the Earth.</p>
-      <p class="cap" data-from="0.5" data-to="0.76">Today, one of them came back.</p>
-      <p class="cap cap-run" data-from="0.84" data-to="1.01">RUN.</p>
-      <p class="charge-hint">Keep scrolling</p>
+      <p class="cap" data-from="0.02" data-to="0.24">${t("home.cap1")}</p>
+      <p class="cap" data-from="0.26" data-to="0.48">${t("home.cap2")}</p>
+      <p class="cap" data-from="0.5" data-to="0.76">${t("home.cap3")}</p>
+      <p class="cap cap-run" data-from="0.84" data-to="1.01">${t("home.cap4")}</p>
+      <p class="charge-hint">${t("home.keepScrolling")}</p>
     </div>
   </section>
 
   <section class="halls">
     ${Object.entries(HALLS).map(([k, h], n) => `
-    <button class="hall-block ${n % 2 ? "from-r" : "from-l"}" data-hall="${k}" style="--hc:${h.color}" data-cursor="Explore">
+    <button class="hall-block ${n % 2 ? "from-r" : "from-l"}" data-hall="${k}" style="--hc:${h.color}" data-cursor="${t("cursor.explore")}">
       <span class="hb-bg"></span>
       <span class="hb-inner">
-        <span class="hb-top"><span class="kicker">Hall ${pad2(n + 1)}</span><span class="hb-range">${h.range}</span></span>
-        <span class="hb-name">${h.name.replace(" Hall", "")}</span>
-        <span class="hb-bottom"><span>${counts[k]} exhibits</span>${icon("dr")}</span>
+        <span class="hb-top"><span class="kicker">${t("home.hall")} ${pad2(n + 1)}</span><span class="hb-range">${h.range}</span></span>
+        <span class="hb-name">${h.short}</span>
+        <span class="hb-bottom"><span>${t("home.exhibits", counts[k])}</span>${icon("dr")}</span>
       </span>
       <span class="hb-photos">${DINOS.filter(d => d.hall === k).slice(0, 3).map(d => `<img data-wiki="${d.wiki}" alt="">`).join("")}</span>
     </button>`).join("")}
@@ -709,21 +737,21 @@ Views.home = view => {
 
   <section class="gallery wrap" id="exhibits">
     <div class="gallery-head">
-      <h2 class="section-title"><span class="serif">selected</span> Exhibits</h2>
+      <h2 class="section-title"><span class="serif">${t("home.selected")}</span> ${t("home.exhibitsTitle")}</h2>
       <div class="pills" role="tablist">
-        <button class="pill-f" data-f="all" role="tab">All <sup>${DINOS.length}</sup></button>
-        ${Object.entries(HALLS).map(([k, h]) => `<button class="pill-f" data-f="${k}" role="tab">${h.name.replace(" Hall", "")} <sup>${counts[k]}</sup></button>`).join("")}
+        <button class="pill-f" data-f="all" role="tab">${t("home.all")} <sup>${DINOS.length}</sup></button>
+        ${Object.entries(HALLS).map(([k, h]) => `<button class="pill-f" data-f="${k}" role="tab">${h.short} <sup>${counts[k]}</sup></button>`).join("")}
       </div>
     </div>
     <div class="cards" id="cards">
       ${DINOS.map((d, i) => `
-      <a class="card" href="#/dino/${i + 1}" data-hall="${d.hall}" data-reveal data-cursor="View" style="--hc:${HALLS[d.hall].color}">
+      <a class="card" href="#/dino/${i + 1}" data-hall="${d.hall}" data-reveal data-cursor="${t("cursor.view")}" style="--hc:${HALLS[d.hall].color}">
         <span class="card-media">
           <img class="card-img" alt="${d.name}" loading="lazy">
           <span class="card-fallback" aria-hidden="true"></span>
           <span class="card-grain"></span>
           <span class="card-no">${pad2(i + 1)}</span>
-          <span class="card-tags">${s.visited.includes(i) ? `<span class="tag">${icon("check")} Visited</span>` : ""}${d.live || d.scan ? `<span class="tag gold">3D</span>` : ""}${d.scan ? `<span class="tag">Fossil scan</span>` : ""}</span>
+          <span class="card-tags">${s.visited.includes(i) ? `<span class="tag">${icon("check")} ${t("tag.visited")}</span>` : ""}${d.live || d.scan ? `<span class="tag gold">3D</span>` : ""}${d.scan ? `<span class="tag">${t("tag.fossil")}</span>` : ""}</span>
         </span>
         <span class="card-foot">
           <span class="card-text"><span class="card-name">${d.name}</span><span class="card-sub">${d.period} · ${d.meaning}</span></span>
@@ -734,24 +762,24 @@ Views.home = view => {
   </section>
 
   <section class="marquee" aria-hidden="true">
-    <div class="mq"><span>20 dinosaurs ✦ 15 minutes ✦ 20 golden coins ✦ one final duel ✦ the grand fossil ✦&nbsp;</span><span>20 dinosaurs ✦ 15 minutes ✦ 20 golden coins ✦ one final duel ✦ the grand fossil ✦&nbsp;</span></div>
-    <div class="mq rev outline"><span>imagine ✦ discover ✦ hunt ✦ duel ✦ win ✦ imagine ✦ discover ✦ hunt ✦ duel ✦ win ✦&nbsp;</span><span>imagine ✦ discover ✦ hunt ✦ duel ✦ win ✦ imagine ✦ discover ✦ hunt ✦ duel ✦ win ✦&nbsp;</span></div>
+    <div class="mq"><span>${t("home.mq1")}&nbsp;</span><span>${t("home.mq1")}&nbsp;</span></div>
+    <div class="mq rev outline"><span>${t("home.mq2")}&nbsp;</span><span>${t("home.mq2")}&nbsp;</span></div>
   </section>
 
   <section class="wing paper">
     <div class="gridlines" aria-hidden="true"></div>
     <div class="wrap wing-inner">
-      <p class="serif wing-pre" data-reveal>the game wing</p>
-      <h2 class="wing-title" data-reveal>Feel like<br>hunting?</h2>
+      <p class="serif wing-pre" data-reveal>${t("home.wingPre")}</p>
+      <h2 class="wing-title" data-reveal>${t("home.wingTitle")}</h2>
       <div class="wing-steps">
-        <div class="wstep ${tour ? "done" : ""}" data-reveal><span class="pn">01</span><span>The Tour</span><span class="pv">${tour ? icon("check") : `${visited}/${DINOS.length}`}</span></div>
-        <div class="wstep ${s.hunt.done ? "done" : ""}" data-reveal><span class="pn">02</span><span>The Coin Hunt</span><span class="pv">${s.hunt.done ? `${s.hunt.found} coins` : `${CONFIG.huntMinutes} min`}</span></div>
-        <div class="wstep ${s.duel.winner === "her" ? "done" : ""}" data-reveal><span class="pn">03</span><span>The Final Duel</span><span class="pv">${s.duel.winner === "her" ? icon("check") : "Best of 3"}</span></div>
+        <div class="wstep ${tour ? "done" : ""}" data-reveal><span class="pn">01</span><span>${t("step.tour")}</span><span class="pv">${tour ? icon("check") : `${visited}/${DINOS.length}`}</span></div>
+        <div class="wstep ${s.hunt.done ? "done" : ""}" data-reveal><span class="pn">02</span><span>${t("step.hunt")}</span><span class="pv">${s.hunt.done ? t("coinsN", s.hunt.found) : t("minN", CONFIG.huntMinutes)}</span></div>
+        <div class="wstep ${s.duel.winner === "her" ? "done" : ""}" data-reveal><span class="pn">03</span><span>${t("step.duel")}</span><span class="pv">${s.duel.winner === "her" ? icon("check") : t("bestOf3")}</span></div>
       </div>
-      <a class="btn btn-xl" href="#/hunt" data-cursor="Enter">${tour ? "Enter the Game Wing" : `Visit all ${DINOS.length} dinosaurs first`} ${icon("dr")}</a>
+      <a class="btn btn-xl" href="#/hunt" data-cursor="${t("cursor.enter")}">${tour ? t("home.enterWing") : t("visitAllFirst", DINOS.length)} ${icon("dr")}</a>
       <a href="#/hunt" class="badge badge-ink" aria-hidden="true" tabindex="-1">
         <svg viewBox="0 0 120 120" class="badge-ring"><defs><path id="circ2" d="M60 60 m-46 0 a46 46 0 1 1 92 0 a46 46 0 1 1 -92 0"/></defs>
-        <text><textPath href="#circ2">THE GAME WING • HUNT • SHOP • DUEL • </textPath></text></svg>
+        <text><textPath href="#circ2">${t("home.ring2")}</textPath></text></svg>
         <img src="images/coin.png" alt="">
       </a>
     </div>
@@ -764,7 +792,7 @@ Views.home = view => {
   const heroImg = $("#heroImg"), heroMedia = $("#heroMedia"), title = $("#heroTitle");
   wiki(heroDino.wiki).then(info => alive && setImg(heroImg, [info.img, info.mid], ok => {
     heroMedia.classList.toggle("has-img", ok);
-    if (ok) $("#heroCredit").innerHTML = `Tyrannosaurus rex · photo: <a href="${info.url}" target="_blank" rel="noopener">Wikipedia</a>`;
+    if (ok) $("#heroCredit").innerHTML = `${heroDino.name} · ${t("home.photo")}: <a href="${info.url}" target="_blank" rel="noopener">Wikipedia</a>`;
   }));
   if (FINE) {
     const mv = e => { const x = e.clientX / innerWidth - 0.5, y = e.clientY / innerHeight - 0.5; heroMedia.style.setProperty("--mx", x); heroMedia.style.setProperty("--my", y); };
@@ -859,12 +887,12 @@ Views.home = view => {
 function footer() {
   return `
   <footer class="foot wrap">
-    <div class="foot-big"><span class="serif">imagine,</span> hunt, duel.</div>
+    <div class="foot-big"><span class="serif">${t("foot.big1")}</span> ${t("foot.big2")}</div>
     <div class="foot-row">
-      <span>Curated with love</span>
+      <span>${t("foot.love")}</span>
       <span>10 · 12 · 2026</span>
-      <span>Photos: Wikipedia / Wikimedia Commons · 3D: Sketchfab</span>
-      <span>Voices: real alligator recordings (public domain) and bittern recordings by Alejandro Erickson &amp; Miro Demko (CC BY-SA 3.0), via Wikimedia Commons</span>
+      <span>${t("foot.photos")}</span>
+      <span>${t("foot.voices")}</span>
     </div>
   </footer>`;
 }
@@ -905,13 +933,13 @@ Views.map = view => {
     const idx = DINOS.map((d, i) => (d.hall === key ? i : -1)).filter(i => i >= 0);
     const y1 = pts[idx[0]].y - 78, y2 = pts[idx[idx.length - 1]].y + 40;
     return `<g class="hall"><rect x="6" y="${y1}" width="${MAP_W - 12}" height="${y2 - y1}" rx="22" fill="${h.color}" fill-opacity=".06" stroke="${h.color}" stroke-opacity=".35" stroke-dasharray="6 6"/>
-      <text x="22" y="${y1 + 26}" class="hall-name" fill="${h.color}">${h.name.toUpperCase()}</text>
+      <text x="22" y="${y1 + 26}" class="hall-name" fill="${h.color}">${upper(LANG === "el" ? h.short : h.name)}</text>
       <text x="22" y="${y1 + 42}" class="hall-range">${h.range}</text></g>`;
   }).join("");
   const wingTop = pts[DINOS.length].y - 78;
   const wing = `<g class="hall"><rect x="6" y="${wingTop}" width="${MAP_W - 12}" height="${height - wingTop - 20}" rx="22" fill="#ffd84a" fill-opacity=".1" stroke="#ffd84a" stroke-opacity=".6"/>
-    <text x="22" y="${wingTop + 26}" class="hall-name" fill="#ffd84a">THE GAME WING</text>
-    <text x="22" y="${wingTop + 42}" class="hall-range">Hunt · Shop · Duel</text></g>`;
+    <text x="22" y="${wingTop + 26}" class="hall-name" fill="#ffd84a">${upper(t("map.wing"))}</text>
+    <text x="22" y="${wingTop + 42}" class="hall-range">${t("map.wingSub")}</text></g>`;
   let track = "", gold = "";
   for (let k = 0; k < pts.length - 1; k++) {
     const d = segPath(pts[Math.max(0, k - 1)], pts[k], pts[k + 1], pts[Math.min(pts.length - 1, k + 2)]);
@@ -921,7 +949,7 @@ Views.map = view => {
   const stations = pts.map((p, k) => {
     if (p.kind === "dino") {
       const d = DINOS[p.i], v = s.visited.includes(p.i), isNext = p.i === nextDino, right = p.x <= 180;
-      return `<a href="#/dino/${p.i + 1}" class="station ${v ? "visited" : ""} ${isNext ? "next" : ""}" style="--d:${(k * 0.04).toFixed(2)}s" aria-label="Exhibit ${p.i + 1}: ${d.name}${v ? ", visited" : ""}">
+      return `<a href="#/dino/${p.i + 1}" class="station ${v ? "visited" : ""} ${isNext ? "next" : ""}" style="--d:${(k * 0.04).toFixed(2)}s" aria-label="${t("map.stationAria", p.i + 1, d.name, v)}">
         <g transform="translate(${p.x.toFixed(1)} ${p.y})">
           <circle class="halo" r="31"/><circle class="dot" r="23" style="--hc:${HALLS[d.hall].color}"/>
           ${v ? `<g transform="translate(-10 -10) scale(.85)" class="tick">${ICONS.check}</g>` : `<text class="num" y="6">${p.i + 1}</text>`}
@@ -929,12 +957,12 @@ Views.map = view => {
         </g></a>`;
     }
     const meta = {
-      hunt: { href: "#/hunt", label: "Coin Hunt", ic: "hourglass", open: tour, why: `Visit all ${DINOS.length} dinosaurs first.` },
-      shop: { href: "#/shop", label: "Gift Shop", ic: "bag", open: huntDone, why: "Finish the coin hunt first." },
-      duel: { href: "#/duel", label: "Final Duel", ic: "swords", open: hasTicket, why: "Buy the Final Duel Ticket in the gift shop." }
+      hunt: { href: "#/hunt", label: t("menu.hunt"), ic: "hourglass", open: tour, why: t("map.whyHunt", DINOS.length) },
+      shop: { href: "#/shop", label: t("menu.shop"), ic: "bag", open: huntDone, why: t("map.whyShop") },
+      duel: { href: "#/duel", label: t("menu.duel"), ic: "swords", open: hasTicket, why: t("map.whyDuel") }
     }[p.kind];
     const right = p.x <= 180;
-    return `<a href="${meta.open ? meta.href : "#/map"}" class="station wing-st ${meta.open ? "open" : "locked"}" data-why="${meta.why}" style="--d:${(k * 0.04).toFixed(2)}s" aria-label="${meta.label}${meta.open ? "" : " (locked)"}">
+    return `<a href="${meta.open ? meta.href : "#/map"}" class="station wing-st ${meta.open ? "open" : "locked"}" data-why="${meta.why}" style="--d:${(k * 0.04).toFixed(2)}s" aria-label="${meta.label}${meta.open ? "" : t("map.locked")}">
       <g transform="translate(${p.x} ${p.y})"><circle class="halo" r="38"/><circle class="dot" r="30"/>
         <g transform="translate(-12 -12)" class="wing-ic">${meta.open ? ICONS[meta.ic] : ICONS.lock}</g>
         <text class="label big" x="${right ? 42 : -42}" y="6" text-anchor="${right ? "start" : "end"}">${meta.label}</text></g></a>`;
@@ -943,13 +971,13 @@ Views.map = view => {
   view.innerHTML = `
   <section class="map-page wrap">
     <header class="page-head">
-      <p class="kicker" data-decode>Museum map</p>
-      <h1 class="section-title"><span class="serif">follow the</span> Footprints</h1>
-      <p class="lead">${tour ? "The Game Wing is open. Good luck, explorer!" : `Visit all ${DINOS.length} dinosaurs to open the Game Wing.`}</p>
+      <p class="kicker" data-decode>${t("map.kicker")}</p>
+      <h1 class="section-title"><span class="serif">${t("map.pre")}</span> ${t("map.title")}</h1>
+      <p class="lead">${tour ? t("map.open") : t("map.closed", DINOS.length)}</p>
       <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${DINOS.length}" aria-valuenow="${visitedCount}"><div class="progress-fill" style="--p:${(visitedCount / DINOS.length) * 100}%"></div></div>
-      <p class="small muted">${visitedCount} of ${DINOS.length} exhibits visited</p>
+      <p class="small muted">${t("map.progress", visitedCount, DINOS.length)}</p>
     </header>
-    <svg class="map" viewBox="0 0 ${MAP_W} ${height}" role="group" aria-label="Museum map">${bands}${wing}<path class="track" d="${track}"/>${gold}${stations}</svg>
+    <svg class="map" viewBox="0 0 ${MAP_W} ${height}" role="group" aria-label="${t("map.kicker")}">${bands}${wing}<path class="track" d="${track}"/>${gold}${stations}</svg>
   </section>
   ${footer()}`;
   $$(".station.locked").forEach(a => a.addEventListener("click", e => { e.preventDefault(); Sound.buzzer(); toast(a.dataset.why); }));
@@ -960,11 +988,7 @@ Views.map = view => {
 // =====================================================
 //  EXHIBIT
 // =====================================================
-function narration(d) {
-  return `${d.name}. Its name means ${d.meaning}. It lived in the ${d.period}, about ${d.mya} million years ago. ` +
-    `It was ${d.length} long, weighed ${d.weight}, and was a ${d.diet.toLowerCase()}. ` +
-    `Its fossils have been found in ${d.found}. Did you know? ${d.fact} ${d.more}`;
-}
+function narration(d) { return t("ex.narration", d); }
 Views.dino = (view, arg) => {
   const i = clamp(parseInt(arg, 10) - 1, 0, DINOS.length - 1);
   const d = DINOS[i], hall = HALLS[d.hall];
@@ -979,25 +1003,25 @@ Views.dino = (view, arg) => {
   <article class="ex" style="--hall:${hall.color}">
     <section class="ex-stage" id="exStage">
       <div class="ex-sticky">
-        <div class="ex-media" id="exMedia" data-cursor="Roar">
+        <div class="ex-media" id="exMedia" data-cursor="${t("cursor.roar")}">
           <img id="exImg" alt="${d.name}">
           <span class="fallback" aria-hidden="true"></span>
           <span class="spotlight"></span>
         </div>
         <div class="ex-shade"></div>
         <div class="ex-top wrap">
-          <a href="#/" class="chip">${icon("left")} Museum</a>
-          <p class="ex-no" data-decode>Exhibit ${pad2(i + 1)}/${DINOS.length} — ${hall.name}</p>
+          <a href="#/" class="chip">${icon("left")} ${t("nav.museum")}</a>
+          <p class="ex-no" data-decode>${t("ex.no", pad2(i + 1), DINOS.length, hall.name)}</p>
         </div>
         <div class="ex-title wrap" id="exTitle">
-          <p class="ex-era"><span class="dot"></span>${d.period} · ${d.mya} million years ago</p>
-          <h1 class="ex-name ${d.name.length > 14 ? "long" : ""}" aria-label="${d.name}">${splitLetters(d.name)}</h1>
-          <p class="ex-meaning serif">“${d.meaning}”</p>
+          <p class="ex-era"><span class="dot"></span>${t("ex.era", d.period, d.mya)}</p>
+          <h1 class="ex-name ${d.name.length > (LANG === "el" ? 12 : 14) ? "long" : ""}" aria-label="${d.name}">${splitLetters(d.name)}</h1>
+          <p class="ex-meaning serif">${LANG === "el" ? `«${d.meaning}»` : `“${d.meaning}”`}</p>
           <div class="ex-controls">
-            <button class="pill gold" id="hearBtn">${icon("play")} <span>Hear about me</span></button>
-            <button class="pill" id="roarBtn" data-cursor="Roar">${icon("roar")} Roar</button>
-            ${d.live ? `<button class="pill" id="liveBtn" data-cursor="3D">${icon("rotate")} Meet it alive in 3D</button>` : ""}
-            ${d.scan ? `<button class="pill" id="scanBtn" data-cursor="Spin">${icon("rotate")} Real fossil</button>` : ""}
+            <button class="pill gold" id="hearBtn">${icon("play")} <span>${t("ex.hear")}</span></button>
+            <button class="pill" id="roarBtn" data-cursor="${t("cursor.roar")}">${icon("roar")} ${t("ex.roar")}</button>
+            ${d.live ? `<button class="pill" id="liveBtn" data-cursor="3D">${icon("rotate")} ${t("ex.live")}</button>` : ""}
+            ${d.scan ? `<button class="pill" id="scanBtn" data-cursor="${t("cursor.spin")}">${icon("rotate")} ${t("ex.fossil")}</button>` : ""}
           </div>
           <div class="voice" id="voice" aria-hidden="true">${"<i></i>".repeat(18)}</div>
         </div>
@@ -1008,38 +1032,38 @@ Views.dino = (view, arg) => {
     <section class="ex-facts paper">
       <div class="gridlines" aria-hidden="true"></div>
       <div class="wrap">
-        <p class="kicker" data-decode>The specimen</p>
+        <p class="kicker" data-decode>${t("ex.specimen")}</p>
         <div class="bignums">
-          <div class="bignum" data-reveal><span class="n" data-count="${mya}">0</span><span class="u">million years ago</span></div>
-          <div class="bignum" data-reveal><span class="n" data-count="${d.len}" data-dec="${d.len % 1 ? 1 : 0}">0</span><span class="u">metres long</span></div>
-          <div class="bignum" data-reveal><span class="n txt">${d.weight.replace(/^about /, "")}</span><span class="u">weight</span></div>
-          <div class="bignum" data-reveal><span class="n txt">${d.diet}</span><span class="u">diet</span></div>
+          <div class="bignum" data-reveal><span class="n" data-count="${mya}">0</span><span class="u">${t("ex.mya")}</span></div>
+          <div class="bignum" data-reveal><span class="n" data-count="${d.len}" data-dec="${d.len % 1 ? 1 : 0}">0</span><span class="u">${t("ex.long")}</span></div>
+          <div class="bignum" data-reveal><span class="n txt">${d.weight.replace(/^(about|περίπου) /, "")}</span><span class="u">${t("ex.weight")}</span></div>
+          <div class="bignum" data-reveal><span class="n txt">${d.diet}</span><span class="u">${t("ex.diet")}</span></div>
         </div>
-        <p class="found" data-reveal>Fossils found in <b>${d.found}</b></p>
+        <p class="found" data-reveal>${t("ex.found", d.found)}</p>
         <div class="size" data-reveal>
-          <div class="size-row"><svg class="human" viewBox="0 0 20 40" style="width:${Math.max(humanPct, 3.5)}%" aria-hidden="true"><circle cx="10" cy="5" r="4"/><path d="M10 10v15M10 25l-5 13M10 25l5 13M3 15h14"/></svg><span class="size-label">You · 1.7 m</span></div>
-          <div class="size-row"><div class="size-bar" style="--w:${lenPct}%"></div><span class="size-label">${d.name} · ${d.len} m</span></div>
+          <div class="size-row"><svg class="human" viewBox="0 0 20 40" style="width:${Math.max(humanPct, 3.5)}%" aria-hidden="true"><circle cx="10" cy="5" r="4"/><path d="M10 10v15M10 25l-5 13M10 25l5 13M3 15h14"/></svg><span class="size-label">${t("ex.you")}</span></div>
+          <div class="size-row"><div class="size-bar" style="--w:${lenPct}%"></div><span class="size-label">${t("ex.len", d.name, num(d.len))}</span></div>
         </div>
       </div>
     </section>
 
     ${d.live || d.scan ? `
     <section class="ex-scan wrap">
-      <p class="kicker" data-decode>In 3D</p>
+      <p class="kicker" data-decode>${t("ex.in3d")}</p>
       <div class="scan-grid">
         ${d.live ? `
         <button class="scan-card" id="liveCard" data-reveal data-cursor="3D">
-          <span class="scan-label">Meet it alive</span>
+          <span class="scan-label">${t("ex.meetAlive")}</span>
           <span class="scan-title">${d.name}</span>
-          <span class="scan-note">A lifelike 3D model by ${d.live.by}. Drag to walk around it, pinch to zoom.</span>
-          <span class="scan-go">${icon("rotate")} Open in 3D</span>
+          <span class="scan-note">${t("ex.liveNote", d.live.by)}</span>
+          <span class="scan-go">${icon("rotate")} ${t("ex.open3d")}</span>
         </button>` : ""}
         ${d.scan ? `
-        <button class="scan-card fossil" id="scanCard" data-reveal data-cursor="Spin">
-          <span class="scan-label">Real fossil · 3D scan</span>
-          <span class="scan-title">${d.scan.cousin ? "Its cousin's skull" : "The real bones"}</span>
-          <span class="scan-note">${d.scan.cousin ? `No scan of ${d.name} exists yet, so here is ${d.scan.cousin}. ` : ""}“${d.scan.title}”, scanned by ${d.scan.by}.</span>
-          <span class="scan-go">${icon("rotate")} Spin the fossil</span>
+        <button class="scan-card fossil" id="scanCard" data-reveal data-cursor="${t("cursor.spin")}">
+          <span class="scan-label">${t("scan.scanKicker")}</span>
+          <span class="scan-title">${d.scan.cousin ? t("ex.cousinTitle") : t("ex.realBones")}</span>
+          <span class="scan-note">${d.scan.cousin ? t("ex.cousinNote", d.name, d.scan.cousin) : ""}${t("ex.scanNote", d.scan.title, d.scan.by)}</span>
+          <span class="scan-go">${icon("rotate")} ${t("ex.spin")}</span>
         </button>` : ""}
       </div>
     </section>` : ""}
@@ -1047,52 +1071,56 @@ Views.dino = (view, arg) => {
     <section class="ex-strip" id="exStrip">
       <div class="strip-pin">
         <div class="wrap strip-head">
-          <p class="kicker" data-decode>From the collection</p>
-          <p class="small muted">Real photos from Wikipedia · keep scrolling to see them all</p>
+          <p class="kicker" data-decode>${t("ex.collection")}</p>
+          <p class="small muted">${t("ex.stripNote")}</p>
         </div>
-        <div class="strip" id="strip" aria-label="More photos of ${d.name}"></div>
+        <div class="strip" id="strip" aria-label="${t("ex.morePhotos", d.name)}"></div>
       </div>
     </section>
 
     <section class="ex-know wrap">
-      <p class="kicker" data-decode>Did you know?</p>
+      <p class="kicker" data-decode>${t("ex.know")}</p>
       <blockquote class="quote serif" data-reveal>${d.fact}</blockquote>
       <p class="more" data-reveal>${d.more}</p>
       <div class="wiki-box" id="wikiBox" hidden data-reveal>
-        <p class="kicker">From the encyclopedia</p>
+        <p class="kicker">${t("ex.encyclopedia")}</p>
         <p id="extract"></p>
-        <a id="wikiLink" target="_blank" rel="noopener">Read more on Wikipedia ${icon("dr")}</a>
+        <a id="wikiLink" target="_blank" rel="noopener">${t("ex.readMore")} ${icon("dr")}</a>
       </div>
     </section>
 
-    <a class="ex-next" href="${last ? "#/hunt" : `#/dino/${i + 2}`}" data-cursor="Next">
+    <a class="ex-next" href="${last ? "#/hunt" : `#/dino/${i + 2}`}" data-cursor="${t("cursor.next")}">
       <span class="next-media"><img id="nextImg" alt=""></span>
       <span class="next-text wrap">
-        <span class="kicker">${last ? "Tour complete" : `Next exhibit — ${pad2(i + 2)}`}</span>
-        <span class="next-name">${last ? "The Game Wing" : next.name}</span>
-        <span class="next-go">${last ? "Enter" : "Continue"} ${icon("dr")}</span>
+        <span class="kicker">${last ? t("ex.tourDone") : t("ex.next", pad2(i + 2))}</span>
+        <span class="next-name">${last ? t("ex.gameWing") : next.name}</span>
+        <span class="next-go">${last ? t("ex.enter") : t("ex.continue")} ${icon("dr")}</span>
       </span>
     </a>
   </article>
   ${footer()}`;
 
-  if (firstVisit && Store.get().visited.length === DINOS.length) setTimeout(() => { Sound.chime(); toast("Tour complete! The Game Wing is open."); }, 1800);
+  if (firstVisit && Store.get().visited.length === DINOS.length) setTimeout(() => { Sound.chime(); toast(t("ex.tourToast")); }, 1800);
 
   let alive = true; onLeave(() => (alive = false));
   const media = $("#exMedia"), img = $("#exImg"), title = $("#exTitle");
 
+  function showExtract(text, url) {
+    if (!alive || !text) return;
+    $("#wikiLink").href = url;
+    $("#extract").textContent = (text.match(/[^.!?]+[.!?]+/g) || [text]).slice(0, 3).join(" ").trim();
+    $("#wikiBox").hidden = false;
+  }
+  if (LANG === "el") wikiEl(d.wiki).then(x => showExtract(x.extract, x.url));
+
   // the real photo: emerges from shadow, then roars
   wiki(d.wiki).then(info => {
     if (!alive) return;
-    $("#wikiLink").href = info.url;
-    if (info.extract) {
-      $("#extract").textContent = (info.extract.match(/[^.!?]+[.!?]+/g) || [info.extract]).slice(0, 3).join(" ").trim();
-      $("#wikiBox").hidden = false;
-    }
+    if (LANG === "en") showExtract(info.extract, info.url);
     setImg(img, [info.img, info.mid, info.small], ok => {
       if (!alive) return;
       media.classList.toggle("has-img", ok);
-      $("#exCredit").innerHTML = ok ? `Photo: <a href="${info.url}" target="_blank" rel="noopener">Wikipedia / Wikimedia Commons</a>` : "";
+      $("#exCredit").innerHTML = ok ? `${t("ex.photo")}: <a href="${info.url}" target="_blank" rel="noopener">Wikipedia / Wikimedia Commons</a>` : "";
       if (ok) setTimeout(() => {
         if (!alive) return;
         media.classList.add("revealed");
@@ -1178,17 +1206,30 @@ Views.dino = (view, arg) => {
   const setSpeaking = on => {
     speaking = on;
     voice.classList.toggle("on", on);
-    hear.innerHTML = on ? `${icon("stop")} <span>Stop</span>` : `${icon("play")} <span>Hear about me</span>`;
+    hear.innerHTML = on ? `${icon("stop")} <span>${t("ex.stop")}</span>` : `${icon("play")} <span>${t("ex.hear")}</span>`;
   };
   hear.onclick = () => {
     Sound.init();
     if (speaking) { Sound.stopSpeaking(); setSpeaking(false); return; }
-    if (Sound.muted) { toast("Sound is off. Tap the sound button to turn it on."); return; }
+    if (Sound.muted) { toast(t("ex.soundOff")); return; }
     const ok = Sound.speak(narration(d), () => alive && setSpeaking(false));
-    if (ok) setSpeaking(true); else toast("This browser can't read aloud.");
+    if (ok) setSpeaking(true); else toast(t("ex.noSpeech"));
   };
   onLeave(() => Sound.stopSpeaking());
 };
+
+// ---------- language switch ----------
+// Called by setLang() in i18n.js after the data and the static text have been swapped.
+let booted = false;
+function onLangChange() {
+  Sound.stopSpeaking();
+  if (!$("#resetPanel").hidden) paintReset();
+  if (!$("#photosList").hidden) paintPhotos();
+  if (!booted) return;
+  // never interrupt a running duel round: the board repaints in the new language on the next move
+  if (currentRoute().name === "duel" && typeof R !== "undefined" && R.active) return;
+  render();
+}
 
 // =====================================================
 //  BOOT
@@ -1214,7 +1255,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#photosPanel").addEventListener("click", e => { if (e.target.id === "photosPanel") closePhotos(); });
   $("#photosPinForm").addEventListener("submit", e => {
     e.preventDefault();
-    if ($("#photosPin").value.trim() !== CONFIG.curatorPin) { $("#photosErr").textContent = "Wrong PIN."; Sound.buzzer(); $("#photosPin").value = ""; return; }
+    if ($("#photosPin").value.trim() !== CONFIG.curatorPin) { $("#photosErr").textContent = t("photos.wrongPin"); Sound.buzzer(); $("#photosPin").value = ""; return; }
     $("#photosPinForm").hidden = true; $("#photosList").hidden = false; $("#photosNote").hidden = false;
     paintPhotos();
   });
@@ -1227,6 +1268,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (!hasAccess()) document.body.classList.add("locked");
   render();
+  booted = true;
   await runLoader();
   $("#loader").classList.add("done");
   setTimeout(() => ($("#loader").hidden = true), 900);

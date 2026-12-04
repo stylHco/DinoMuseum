@@ -96,9 +96,9 @@ const CONFIG = {
 // wiki = English Wikipedia article title (used to load a real photo and a short summary)
 // size = 0 (tiny, shrieks) … 1 (giant, deep roar). len = length in metres (for the size comparison)
 const HALLS = {
-  triassic:   { name: "Triassic Hall",   range: "252–201 million years ago", color: "#e98b6d" },
-  jurassic:   { name: "Jurassic Hall",   range: "201–145 million years ago", color: "#8fc79a" },
-  cretaceous: { name: "Cretaceous Hall", range: "145–66 million years ago",  color: "#ffd84a" }
+  triassic:   { name: "Triassic Hall", short: "Triassic",   range: "252–201 million years ago", color: "#e98b6d" },
+  jurassic:   { name: "Jurassic Hall", short: "Jurassic",   range: "201–145 million years ago", color: "#8fc79a" },
+  cretaceous: { name: "Cretaceous Hall", short: "Cretaceous", range: "145–66 million years ago",  color: "#ffd84a" }
 };
 
 const DINOS = [
