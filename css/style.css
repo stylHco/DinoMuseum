@@ -21,9 +21,9 @@
   --red: #e98b6d;
   --green: #8fc79a;
   --hall: var(--gold);
-  --f-display: "Anton", Impact, "Arial Narrow", sans-serif;
-  --f-serif: "Instrument Serif", Georgia, serif;
-  --f-mono: "Space Mono", ui-monospace, monospace;
+  --f-display: "Anton", "Fira Sans Extra Condensed", Impact, "Arial Narrow", sans-serif;
+  --f-serif: "Instrument Serif", "Noto Serif Display", Georgia, serif;
+  --f-mono: "Space Mono", "Fira Mono", ui-monospace, monospace;
   --f-body: "Inter", system-ui, -apple-system, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --ease-io: cubic-bezier(.76, 0, .24, 1);
@@ -830,3 +830,34 @@ body.clock-urgent .bc-sec { color: var(--red); animation: heartbeat .8s infinite
 .countdown span { font-family: var(--f-display); text-transform: uppercase; }
 .found-n, .big-n, .time, .bc-sec, .price-tag { font-family: var(--f-display) !important; }
 .steps { font-size: 15px; }
+
+/* ---------- language switch (EN · ΕΛ) ---------- */
+/* Greek letters come from the fallback fonts in --f-display / --f-serif / --f-mono (the main fonts have no Greek). */
+.lang-switch {
+  display: flex; align-items: center; gap: 2px; height: 44px; padding: 4px; border-radius: 22px; flex: 0 0 auto;
+  border: 1px solid rgba(243, 234, 210, .4); background: rgba(18, 17, 16, .55); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+.lang-switch button {
+  min-width: 34px; height: 34px; padding: 0 9px; border: 0; border-radius: 17px; background: transparent; cursor: pointer;
+  color: var(--cream); font-family: var(--f-mono); font-size: 12px; font-weight: 700; letter-spacing: .06em;
+  transition: background .25s, color .25s;
+}
+.lang-switch button[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.lang-switch button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* phones: the top bar is full, so the switch lives at the top of the menu instead */
+.top-lang { display: none; }
+@media (min-width: 520px) { .top-lang { display: flex; } }
+.menu-lang { align-self: flex-start; border-color: var(--ink); background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.menu-lang button { color: var(--ink); padding: 0 14px; font-size: 13px; }
+.menu-lang button[aria-pressed="true"] { background: var(--ink); color: var(--gold); }
+.gate-lang { position: absolute; top: calc(16px + env(safe-area-inset-top, 0px)); right: var(--gutter-r); border-color: rgba(26, 23, 18, .35); background: rgba(255, 255, 255, .45); }
+.gate-lang button { color: var(--paper-ink); }
+.gate-lang button[aria-pressed="true"] { background: var(--paper-ink); color: var(--gold); }
+
+/* Greek words run longer: keep the giant headlines on screen */
+html[lang="el"] .hero-title .big { font-size: clamp(52px, 14.5vw, 190px); }
+html[lang="el"] .menu-links a { font-size: clamp(30px, min(9vw, 7.5vh), 96px); }
+html[lang="el"] .curtain-label { font-size: clamp(36px, 9vw, 130px); }
+@media (min-width: 860px) {
+  html[lang="el"] .hero-title .big { font-size: clamp(52px, calc((min(100vw, 1240px) - 430px) * .17), 190px); }
+}

@@ -3,7 +3,7 @@
 // =====================================================
 
 // Big 3-2-1-GO overlay
-function countdown(words = ["3", "2", "1", "GO!"]) {
+function countdown(words = ["3", "2", "1", t("go")]) {
   return new Promise(res => {
     const o = document.createElement("div");
     o.className = "countdown";
@@ -66,7 +66,7 @@ Views.hunt = view => {
   const TOTAL_MS = CONFIG.huntMinutes * 60000;
 
   if (!Store.tourDone()) {
-    return lockedPanel(view, "The Game Wing is closed", `Visit all ${DINOS.length} dinosaurs first. You've seen ${s.visited.length}.`, "#/map", "Back to the map");
+    return lockedPanel(view, t("hunt.closed"), t("hunt.closedText", DINOS.length, s.visited.length), "#/map", t("hunt.backMap"));
   }
 
   const remaining = () => TOTAL_MS - (Date.now() - h.start);
@@ -80,8 +80,8 @@ Views.hunt = view => {
     FX.shake(document.getElementById("app"), 1.2);
     FX.coinRain(Math.min(20 + h.found * 4, 100));
     setTimeout(() => Sound.speak(all
-      ? `Incredible! You found all ${CONFIG.totalCoins} coins!`
-      : `Time's up! You found ${h.found} coins. Spend them wisely in the gift shop.`), 1600);
+      ? t("hunt.sayAll", CONFIG.totalCoins)
+      : t("hunt.sayTime", h.found)), 1600);
     paint();
   }
 
@@ -90,12 +90,12 @@ Views.hunt = view => {
     if (h.done) {
       view.innerHTML = `
       <section class="hunt-done">
-        <p class="kicker">The Coin Hunt is over</p>
+        <p class="kicker">${t("hunt.over")}</p>
         <img class="big-coin spin" src="images/coin.png" alt="">
-        <h1 class="title-xl">You found <span class="gold">${h.found}</span> coin${h.found === 1 ? "" : "s"}!</h1>
-        <p class="lead">${h.found >= CONFIG.totalCoins ? "Every single one. A true fossil hunter." : `Out of ${CONFIG.totalCoins} hidden around the museum.`}</p>
-        <a class="btn btn-xl" href="#/shop" data-go="zoom">${icon("bag")} Open the Gift Shop</a>
-        <a class="btn ghost" href="#/map" data-go="fade">${icon("map")} Map</a>
+        <h1 class="title-xl">${t("hunt.found", h.found)}</h1>
+        <p class="lead">${h.found >= CONFIG.totalCoins ? t("hunt.every") : t("hunt.outOf", CONFIG.totalCoins)}</p>
+        <a class="btn btn-xl" href="#/shop" data-go="zoom">${icon("bag")} ${t("hunt.openShop")}</a>
+        <a class="btn ghost" href="#/map" data-go="fade">${icon("map")} ${t("map")}</a>
       </section>`;
       return;
     }
@@ -104,21 +104,21 @@ Views.hunt = view => {
     if (!h.start) {
       view.innerHTML = `
       <section class="hunt-intro">
-        <p class="kicker">The Game Wing · Part 1</p>
-        <h1 class="title-xl">The Golden Coin Hunt</h1>
+        <p class="kicker">${t("hunt.part")}</p>
+        <h1 class="title-xl">${t("hunt.title")}</h1>
         <div class="big-stats">
-          <div><span class="big-n">${CONFIG.totalCoins}</span><span>golden coins</span></div>
-          <div><span class="big-n">${CONFIG.huntMinutes}:00</span><span>minutes</span></div>
+          <div><span class="big-n">${CONFIG.totalCoins}</span><span>${t("hunt.golden")}</span></div>
+          <div><span class="big-n">${CONFIG.huntMinutes}:00</span><span>${t("hunt.minutes")}</span></div>
         </div>
         <ol class="steps">
-          <li>${CONFIG.totalCoins} golden dino coins are hidden around the house.</li>
-          <li>You have ${CONFIG.huntMinutes} minutes. The clock starts when you press Start.</li>
-          <li>Every time you find one, tap <b>I found one!</b></li>
-          <li>Every coin you find can be spent in the Gift Shop. The Final Duel is in there too.</li>
+          <li>${t("hunt.s1", CONFIG.totalCoins)}</li>
+          <li>${t("hunt.s2", CONFIG.huntMinutes)}</li>
+          <li>${t("hunt.s3")}</li>
+          <li>${t("hunt.s4")}</li>
         </ol>
-        <img class="big-coin float" src="images/coin.png" alt="What the coins look like">
-        <p class="small muted">This is what you're looking for.</p>
-        <button class="btn btn-xl pulse" id="startHunt">Start the hunt</button>
+        <img class="big-coin float" src="images/coin.png" alt="${t("hunt.coinAlt")}">
+        <p class="small muted">${t("hunt.looking")}</p>
+        <button class="btn btn-xl pulse" id="startHunt">${t("hunt.start")}</button>
       </section>`;
       $("#startHunt").onclick = async () => {
         Sound.init();
@@ -136,7 +136,7 @@ Views.hunt = view => {
     const C = 2 * Math.PI * 108;
     view.innerHTML = `
     <section class="hunt-run">
-      <p class="kicker">Hunt in progress</p>
+      <p class="kicker">${t("hunt.running")}</p>
       <div class="ring-wrap">
         <svg class="ring" viewBox="0 0 240 240" aria-hidden="true">
           <circle class="ring-bg" cx="120" cy="120" r="108"/>
@@ -144,22 +144,22 @@ Views.hunt = view => {
         </svg>
         <div class="ring-center">
           <div class="time" id="time" role="timer">${fmtTime(remaining())}</div>
-          <div class="small muted">left</div>
+          <div class="small muted">${t("hunt.left")}</div>
         </div>
       </div>
-      <div class="found"><span class="found-n" id="foundN">${h.found}</span><span class="found-of">/ ${CONFIG.totalCoins} coins</span></div>
-      <button class="coin-btn" id="plusBtn"><img src="images/coin.png" alt=""><span>I found one!</span></button>
+      <div class="found"><span class="found-n" id="foundN">${h.found}</span><span class="found-of">/ ${CONFIG.totalCoins} ${t("hunt.coins")}</span></div>
+      <button class="coin-btn" id="plusBtn"><img src="images/coin.png" alt=""><span>${t("hunt.foundOne")}</span></button>
       <div class="tray" id="tray">${Array.from({ length: CONFIG.totalCoins }, (_, k) => `<i class="${k < h.found ? "on" : ""}"></i>`).join("")}</div>
       <div class="row-btns">
-        <button class="btn ghost small" id="undoBtn">Undo</button>
-        <button class="btn ghost small" id="endBtn">Finish early</button>
+        <button class="btn ghost small" id="undoBtn">${t("hunt.undo")}</button>
+        <button class="btn ghost small" id="endBtn">${t("hunt.finish")}</button>
       </div>
     </section>`;
 
     const ring = $("#ringFg"), time = $("#time"), wrap = $(".hunt-run");
     let lastSec = null;
     const said = {};
-    const announce = [[600, "Ten minutes left!"], [300, "Five minutes left!"], [60, "One minute left! Hurry!"], [10, null]];
+    const announce = [[600, t("hunt.ten")], [300, t("hunt.five")], [60, t("hunt.one")], [10, null]];
     const timer = setInterval(() => {
       const rem = remaining();
       if (rem <= 0) { clearInterval(timer); finish(false); return; }
@@ -199,7 +199,7 @@ Views.hunt = view => {
       if (h.found === CONFIG.totalCoins) { clearInterval(timer); setTimeout(() => finish(true), 600); }
     };
     $("#undoBtn").onclick = () => { if (h.found > 0) { h.found--; Store.save(); Sound.thump(); refresh(); } };
-    $("#endBtn").onclick = () => { if (confirm("Finish the hunt now? You keep the coins you found.")) { clearInterval(timer); finish(h.found >= CONFIG.totalCoins); } };
+    $("#endBtn").onclick = () => { if (confirm(t("hunt.confirm"))) { clearInterval(timer); finish(h.found >= CONFIG.totalCoins); } };
   }
 
   paint();
@@ -209,7 +209,7 @@ Views.hunt = view => {
 Views.shop = view => {
   const s = Store.get();
   if (!s.hunt.done && !Store.isAdmin()) {
-    return lockedPanel(view, "The Gift Shop is closed", "Finish the coin hunt first. Every coin you find can be spent here.", "#/hunt", "Go to the Coin Hunt");
+    return lockedPanel(view, t("shop.closed"), t("shop.closedText"), "#/hunt", t("shop.goHunt"));
   }
 
   const nameOf = id => (CONFIG.catalog.find(c => c.id === id) || {}).name;
@@ -222,29 +222,29 @@ Views.shop = view => {
     const short = Store.coins() < item.price;
     let btn = "";
     if (!owned) {
-      const why = missing.length ? `Needs ${missing.map(nameOf).join(" + ")}` : short ? `You need ${item.price - Store.coins()} more` : "";
+      const why = missing.length ? t("shop.needs", missing.map(nameOf).join(" + ")) : short ? t("shop.needMore", item.price - Store.coins()) : "";
       btn = `<button class="btn buy ${missing.length || short ? "cant" : ""}" data-id="${item.id}">
-          Buy · <b>${item.price}</b> <img src="images/coin.png" alt="coins">
+          ${t("shop.buy")} · <b>${item.price}</b> <img src="images/coin.png" alt="${t("shop.coinsAlt")}">
         </button>${why ? `<p class="why">${why}</p>` : ""}`;
     }
     return `
     <article class="item ${owned ? "owned" : ""} ${item.id === "duel" ? "feature" : ""}" id="item-${item.id}">
-      ${owned ? `<span class="owned-badge">${icon("check")} Yours</span>` : `<span class="price-tag">${item.price}</span>`}
+      ${owned ? `<span class="owned-badge">${icon("check")} ${t("shop.yours")}</span>` : `<span class="price-tag">${item.price}</span>`}
       <div class="item-art">${seen ? realArt([photo && photo.src, ...artSrcs(item)], item.name) : hiddenArt([photo && photo.src, ...artSrcs(item)])}</div>
       <p class="item-tag">${item.tag}</p>
       <h3 class="item-name">${seen || !item.mystery ? item.name : "???"}</h3>
       <p class="item-desc">${item.desc}</p>
-      ${owned ? `<p class="item-reveal">${item.reveal}</p>${item.id === "duel" ? `<a class="btn" href="#/duel" data-go="zoom">${icon("swords")} Enter the arena</a>` : ""}` : btn}
+      ${owned ? `<p class="item-reveal">${item.reveal}</p>${item.id === "duel" ? `<a class="btn" href="#/duel" data-go="zoom">${icon("swords")} ${t("shop.arena")}</a>` : ""}` : btn}
     </article>`;
   }
 
   function paint() {
     view.innerHTML = `
     <section class="shop">
-      <p class="kicker">The Game Wing · Part 2</p>
-      <h1 class="title-xl">The Mystery Gift Shop</h1>
-      <p class="lead">Every treasure hides in the shadows until it's yours. Spend wisely.</p>
-      <div class="purse"><img src="images/coin.png" alt=""><span><b id="purseN">${Store.coins()}</b> coin${Store.coins() === 1 ? "" : "s"} to spend</span></div>
+      <p class="kicker">${t("shop.part")}</p>
+      <h1 class="title-xl">${t("shop.title")}</h1>
+      <p class="lead">${t("shop.lead")}</p>
+      <div class="purse"><img src="images/coin.png" alt=""><span>${t("shop.purse", `<b id="purseN">${Store.coins()}</b>`, Store.coins())}</span></div>
       <div class="items">${CONFIG.catalog.map(card).join("")}</div>
     </section>`;
 
@@ -257,8 +257,8 @@ Views.shop = view => {
   async function buy(id, btn) {
     const item = CONFIG.catalog.find(c => c.id === id);
     const missing = (item.requires || []).filter(r => !Store.owns(r));
-    if (missing.length) { Sound.buzzer(); toast(`First buy ${missing.map(nameOf).join(" and ")}.`); return; }
-    if (Store.coins() < item.price) { Sound.buzzer(); toast(`You need ${item.price - Store.coins()} more coin(s).`); FX.shake(btn, 0.4); return; }
+    if (missing.length) { Sound.buzzer(); toast(t("shop.firstBuy", missing.map(nameOf).join(t("shop.and")))); return; }
+    if (Store.coins() < item.price) { Sound.buzzer(); toast(t("shop.short", item.price - Store.coins())); FX.shake(btn, 0.4); return; }
 
     $$(".buy").forEach(b => (b.disabled = true));
     const cardEl = $("#item-" + id), art = $(".item-art", cardEl);
@@ -280,7 +280,7 @@ Views.shop = view => {
     FX.burstAt(art, { count: 40, speed: 6 });
     if (id === "duel") { setTimeout(() => { Sound.roar(1); FX.shake(document.getElementById("app"), 1.2); }, 500); }
     setTimeout(() => {
-      Sound.speak(id === "duel" ? "The arena is open. Face the curator!" : `${item.name}. ${item.reveal}`);
+      Sound.speak(id === "duel" ? t("shop.arenaOpen") : `${item.name}. ${item.reveal}`);
       paint();
       const again = $("#item-" + id); if (again) again.classList.add("just");
     }, 1500);
@@ -300,10 +300,10 @@ const R = { active: false, turn: "her", board: Array(9).fill(null), line: null, 
 Views.duel = view => {
   const s = Store.get(), d = s.duel;
   if (!Store.owns("duel") && !Store.isAdmin()) {
-    return lockedPanel(view, "The arena is locked", "Buy the Final Duel Ticket in the Gift Shop to challenge the curator.", "#/shop", "Go to the Gift Shop");
+    return lockedPanel(view, t("duel.locked"), t("duel.lockedText"), "#/shop", t("duel.goShop"));
   }
 
-  const names = { her: CONFIG.herName, cur: CONFIG.curatorName };
+  const names = { get her() { return CONFIG.herName; }, get cur() { return CONFIG.curatorName; } };
   const other = p => (p === "her" ? "cur" : "her");
   const MS = CONFIG.moveSeconds * 1000;
 
@@ -336,13 +336,13 @@ Views.duel = view => {
     Sound.buzzer();
     setTimeout(() => Sound.roar(0.7), 400);
     FX.shake(document.getElementById("app"), 1);
-    endRound(other(loser), `${names[loser]} ran out of time!`);
+    endRound(other(loser), t("duel.outOfTime", names[loser]));
   }
 
   function paintTurn() {
     $$(".player").forEach(p => p.classList.toggle("active", R.active && p.dataset.p === R.turn));
     const st = $("#status");
-    if (st) st.textContent = R.active ? (R.turn === "her" ? `${CONFIG.herName}'s move` : `${CONFIG.curatorName}'s move`) : R.roundMsg;
+    if (st) st.textContent = R.active ? t("duel.move", R.turn === "her" ? CONFIG.herName : CONFIG.curatorName) : R.roundMsg;
     const tap = $("#tapPass");
     if (tap) {
       tap.classList.toggle("cur", R.turn === "cur");
@@ -354,7 +354,7 @@ Views.duel = view => {
     Sound.init();
     R.board = Array(9).fill(null); R.line = null; R.awaitingNext = false; R.roundMsg = "";
     paint();
-    await countdown(["Round " + d.round, "3", "2", "1", "GO!"]);
+    await countdown([t("round", d.round), "3", "2", "1", t("go")]);
     R.active = true;
     startClock(d.round % 2 === 1 ? "her" : "cur");
     paint();
@@ -366,7 +366,7 @@ Views.duel = view => {
     document.body.classList.remove("clock-urgent");
     if (winner) d[winner]++;
     d.round++;
-    R.roundMsg = msg || (winner ? `${names[winner]} wins the round!` : "A draw! Nobody scores.");
+    R.roundMsg = msg || (winner ? t("duel.winsRound", names[winner]) : t("duel.draw"));
 
     if (winner === "her") { Sound.chime(); setTimeout(() => Sound.coin(), 300); }
     else if (winner === "cur") { setTimeout(() => Sound.roar(0.95), 200); }
@@ -381,7 +381,7 @@ Views.duel = view => {
     if (winner) { const card = $(`.player[data-p="${winner}"]`); if (card) FX.burstAt(card, { count: 30 }); }
 
     if (d.winner === "her") setTimeout(victory, 1400);
-    if (d.winner === "cur") setTimeout(() => { Sound.lose(); Sound.speak("The curator wins this time. Every champion deserves a rematch."); }, 1400);
+    if (d.winner === "cur") setTimeout(() => { Sound.lose(); Sound.speak(t("duel.sayLose")); }, 1400);
   }
 
   function victory() {
@@ -390,7 +390,7 @@ Views.duel = view => {
     setTimeout(() => { Sound.roar(1); FX.shake(document.getElementById("app"), 1.4); }, 1300);
     FX.confetti(4);
     setTimeout(() => FX.coinRain(70), 600);
-    setTimeout(() => Sound.speak(`Congratulations, champion! You defeated the curator. ${CONFIG.grandPrizeTitle}!`), 2600);
+    setTimeout(() => Sound.speak(t("duel.sayWin", CONFIG.grandPrizeTitle)), 2600);
     paint();
   }
 
@@ -418,7 +418,7 @@ Views.duel = view => {
   const pclock = `<svg class="pclock" viewBox="0 0 48 48" aria-hidden="true"><circle class="pclock-bg" cx="24" cy="24" r="20"/><circle class="pclock-fg" cx="24" cy="24" r="20" stroke-dasharray="126" stroke-dashoffset="0"/></svg>`;
 
   function boardHTML() {
-    const cells = R.board.map((v, k) => `<button class="cell ${v ? "filled " + v : ""}" data-k="${k}" aria-label="${v ? (v === "her" ? CONFIG.herName : CONFIG.curatorName) : "Empty square " + (k + 1)}" ${!R.active || v ? "disabled" : ""}>${v === "her" ? COIN_MARK : v === "cur" ? BONE_X : ""}</button>`).join("");
+    const cells = R.board.map((v, k) => `<button class="cell ${v ? "filled " + v : ""}" data-k="${k}" aria-label="${v ? (v === "her" ? CONFIG.herName : CONFIG.curatorName) : t("duel.empty", k + 1)}" ${!R.active || v ? "disabled" : ""}>${v === "her" ? COIN_MARK : v === "cur" ? BONE_X : ""}</button>`).join("");
     let lineSvg = "";
     if (R.line) {
       const c = i => [16.67 + (i % 3) * 33.33, 16.67 + Math.floor(i / 3) * 33.33];
@@ -436,13 +436,13 @@ Views.duel = view => {
         <circle class="bc-bg" cx="100" cy="100" r="92"/>
         <circle class="bc-fg" id="bigRing" cx="100" cy="100" r="92" stroke-dasharray="${(2 * Math.PI * 92).toFixed(1)}" stroke-dashoffset="0"/>
       </svg>
-      <span class="bc-center"><span class="bc-sec" id="bigSec">${CONFIG.moveSeconds}</span><span class="bc-who"><span id="tapWho">${names[R.turn]}</span>'s move</span><span class="bc-hint">Tap after your move</span></span>
+      <span class="bc-center"><span class="bc-sec" id="bigSec">${CONFIG.moveSeconds}</span><span class="bc-who">${t("duel.move", `<span id="tapWho">${names[R.turn]}</span>`)}</span><span class="bc-hint">${t("duel.tapHint")}</span></span>
     </button>
-    <p class="small muted center">Three in a row on the real board? Call it:</p>
+    <p class="small muted center">${t("duel.callIt")}</p>
     <div class="result-btns">
-      <button class="btn small" id="herWins">${CONFIG.herName} wins round</button>
-      <button class="btn ghost small" id="drawBtn">Draw</button>
-      <button class="btn bone small" id="curWins">Curator wins round</button>
+      <button class="btn small" id="herWins">${t("duel.herWins", CONFIG.herName)}</button>
+      <button class="btn ghost small" id="drawBtn">${t("duel.drawBtn")}</button>
+      <button class="btn bone small" id="curWins">${t("duel.curWins")}</button>
     </div>`;
   }
 
@@ -452,7 +452,7 @@ Views.duel = view => {
     return `
       <figure class="grand-prize ${revealed ? "won" : ""}">
         <div class="item-art">${revealed ? realArt([photo && photo.src, ...artSrcs(g)], g.name) : hiddenArt([photo && photo.src, ...artSrcs(g)])}</div>
-        <figcaption>${revealed ? g.name : "The Grand Prize · win the duel to reveal it"}</figcaption>
+        <figcaption>${revealed ? g.name : t("duel.grandHidden")}</figcaption>
       </figure>`;
   }
 
@@ -461,19 +461,19 @@ Views.duel = view => {
       return `
       <section class="victory">
         ${grandPrizeHTML(true)}
-        <p class="kicker">Champion · ${d.her} – ${d.cur}</p>
+        <p class="kicker">${t("duel.champion")} · ${d.her} – ${d.cur}</p>
         <h1 class="title-xl">${CONFIG.grandPrizeTitle}</h1>
         <p class="lead">${CONFIG.grandPrizeHint}</p>
-        <a class="btn" href="#/map" data-go="zoom">${icon("map")} Back to the museum</a>
+        <a class="btn" href="#/map" data-go="zoom">${icon("map")} ${t("duel.backMuseum")}</a>
       </section>`;
     }
     return `
     <section class="defeat">
       ${grandPrizeHTML(false)}
       <p class="kicker">${d.her} – ${d.cur}</p>
-      <h1 class="title-l">The curator wins… this time</h1>
-      <p class="lead">Every champion deserves a rematch.</p>
-      <button class="btn btn-xl" id="rematch">Rematch</button>
+      <h1 class="title-l">${t("duel.curWinsTitle")}</h1>
+      <p class="lead">${t("duel.rematchLead")}</p>
+      <button class="btn btn-xl" id="rematch">${t("duel.rematch")}</button>
     </section>`;
   }
 
@@ -481,9 +481,9 @@ Views.duel = view => {
     view.innerHTML = `
     <section class="duel">
       <header class="page-head">
-        <p class="kicker">The Game Wing · Part 3</p>
-        <h1 class="title-xl">The Final Duel</h1>
-        <p class="lead">Best of three. ${CONFIG.moveSeconds} seconds per move. Run out of time and you lose the round.</p>
+        <p class="kicker">${t("duel.part")}</p>
+        <h1 class="title-xl">${t("duel.title")}</h1>
+        <p class="lead">${t("duel.lead", CONFIG.moveSeconds)}</p>
       </header>
 
       <div class="players">
@@ -503,12 +503,12 @@ Views.duel = view => {
       ${d.winner ? finalHTML() : `
         ${grandPrizeHTML(false)}
         <div class="tabs" role="tablist">
-          <button role="tab" class="tab ${duelMode === "real" ? "on" : ""}" data-mode="real" aria-selected="${duelMode === "real"}" ${R.active ? "disabled" : ""}>Real board</button>
-          <button role="tab" class="tab ${duelMode === "digital" ? "on" : ""}" data-mode="digital" aria-selected="${duelMode === "digital"}" ${R.active ? "disabled" : ""}>Digital board</button>
+          <button role="tab" class="tab ${duelMode === "real" ? "on" : ""}" data-mode="real" aria-selected="${duelMode === "real"}" ${R.active ? "disabled" : ""}>${t("duel.real")}</button>
+          <button role="tab" class="tab ${duelMode === "digital" ? "on" : ""}" data-mode="digital" aria-selected="${duelMode === "digital"}" ${R.active ? "disabled" : ""}>${t("duel.digital")}</button>
         </div>
-        <p class="status" id="status" aria-live="polite">${R.roundMsg || (duelMode === "real" ? "Set up the real board. The phone is the referee and the clock." : "Pass the phone between turns.")}</p>
+        <p class="status" id="status" aria-live="polite">${R.roundMsg || (duelMode === "real" ? t("duel.realHint") : t("duel.digitalHint"))}</p>
         ${duelMode === "digital" ? boardHTML() : realHTML()}
-        ${!R.active ? `<button class="btn btn-xl pulse" id="startRound">${d.round === 1 && !R.awaitingNext ? "Start the duel" : "Start round " + d.round}</button>` : ""}
+        ${!R.active ? `<button class="btn btn-xl pulse" id="startRound">${d.round === 1 && !R.awaitingNext ? t("duel.start") : t("duel.startRound", d.round)}</button>` : ""}
       `}
     </section>`;
 

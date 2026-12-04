@@ -440,7 +440,9 @@ const Sound = (() => {
 
   // ---------- Narration ----------
   function pickVoice() {
-    const voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    const greek = typeof LANG !== "undefined" && LANG === "el";
+    const voices = speechSynthesis.getVoices().filter(v => (greek ? /^el/i : /^en/i).test(v.lang));
+    if (greek) return voices.find(v => /Google|Melina/i.test(v.name)) || voices[0] || null;
     const prefs = [/Google UK English Male/i, /Daniel/i, /Arthur/i, /Google UK/i, /en-GB/i, /Google US/i, /en-US/i];
     for (const p of prefs) {
       const v = voices.find(v => p.test(v.name) || p.test(v.lang));
@@ -454,6 +456,7 @@ const Sound = (() => {
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice(); if (v) u.voice = v;
+    if (typeof LANG !== "undefined" && LANG === "el") u.lang = "el-GR";
     u.rate = 0.95; u.pitch = 0.9;
     duck(true);
     const done = () => { duck(false); onEnd && onEnd(); };
